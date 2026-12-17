@@ -1,0 +1,81 @@
+﻿@implements IDisposable
+
+@inject NavigationManager NavigationManager
+
+<div class="menu-wrapper">
+    <button type="button" class="menu-button" title="Меню" aria-label="Открыть меню" aria-expanded="@menuOpen" @onclick="ToggleMenu">
+        <span class="menu-icon" aria-hidden="true"></span>
+    </button>
+
+    @if (menuOpen)
+    {
+        <div class="menu-backdrop" @onclick="CloseMenu"></div>
+        <nav class="menu-dropdown" aria-label="Главное меню">
+            <NavLink class="menu-link" href="" Match="NavLinkMatch.All" @onclick="CloseMenu">
+                Расписание
+            </NavLink>
+
+            <NavLink class="menu-link" href="feedback" @onclick="CloseMenu">
+                Обратная связь
+            </NavLink>
+
+            <AuthorizeView Roles="Admin">
+                <Authorized>
+                    <NavLink class="menu-link" href="events/add" @onclick="CloseMenu">
+                        Добавить мероприятие
+                    </NavLink>
+                </Authorized>
+            </AuthorizeView>
+
+            <div class="menu-divider"></div>
+
+            <AuthorizeView>
+                <Authorized>
+                    <div class="menu-user">@context.User.Identity?.Name</div>
+                    <NavLink class="menu-link" href="Account/Manage" @onclick="CloseMenu">
+                        Профиль
+                    </NavLink>
+                    <form action="Account/Logout" method="post">
+                        <input type="hidden" name="ReturnUrl" value="@currentUrl" />
+                        <button type="submit" class="menu-link menu-button-link">Выйти</button>
+                    </form>
+                </Authorized>
+                <NotAuthorized>
+                    <NavLink class="menu-link" href="Account/Login" @onclick="CloseMenu">
+                        Войти
+                    </NavLink>
+                    <NavLink class="menu-link" href="Account/Register" @onclick="CloseMenu">
+                        Зарегистрироваться
+                    </NavLink>
+                </NotAuthorized>
+            </AuthorizeView>
+        </nav>
+    }
+</div>
+
+@code {
+    private bool menuOpen;
+    private string? currentUrl;
+
+    protected override void OnInitialized()
+    {
+        currentUrl = NavigationManager.ToBaseRelativePath(NavigationManager.Uri);
+        NavigationManager.LocationChanged += OnLocationChanged;
+    }
+
+    private void ToggleMenu() => menuOpen = !menuOpen;
+
+    private void CloseMenu() => menuOpen = false;
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        currentUrl = NavigationManager.ToBaseRelativePath(e.Location);
+        menuOpen = false;
+        StateHasChanged();
+    }
+
+    public void Dispose()
+    {
+        NavigationManager.LocationChanged -= OnLocationChanged;
+    }
+}

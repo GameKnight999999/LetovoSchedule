@@ -1,0 +1,59 @@
+@page "/events/add"
+
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.EntityFrameworkCore
+@using LetovoSchedule.Data
+
+@attribute [Authorize(Roles = "Admin")]
+
+@inject IDbContextFactory<ApplicationDbContext> DbFactory
+@inject NavigationManager NavigationManager
+
+<PageTitle>Добавление мероприятия</PageTitle>
+
+<h1>Добавление мероприятия</h1>
+
+<div class="row">
+    <div class="col-lg-7">
+        <EditForm Model="Input" OnValidSubmit="SaveAsync" FormName="add-event">
+            <DataAnnotationsValidator />
+            <div role="alert" aria-atomic="true">
+                <ValidationSummary class="text-danger" />
+            </div>
+
+            <div class="mb-3">
+                <label for="startsAt" class="form-label">Дата и время</label>
+                <InputDate Type="InputDateType.DateTimeLocal" @bind-Value="Input.StartsAt" id="startsAt" class="form-control" />
+                <ValidationMessage For="() => Input.StartsAt" class="text-danger" />
+            </div>
+
+            <div class="mb-3">
+                <label for="title" class="form-label">Название</label>
+                <InputText @bind-Value="Input.Title" id="title" class="form-control" maxlength="200" />
+                <ValidationMessage For="() => Input.Title" class="text-danger" />
+            </div>
+
+            <div class="mb-3">
+                <label for="description" class="form-label">Описание</label>
+                <InputTextArea @bind-Value="Input.Description" id="description" class="form-control" rows="5" />
+                <ValidationMessage For="() => Input.Description" class="text-danger" />
+            </div>
+
+            <button type="submit" class="btn btn-primary">Сохранить</button>
+            <a class="btn btn-secondary ms-2" href="/">Отмена</a>
+        </EditForm>
+    </div>
+</div>
+
+@code {
+    [SupplyParameterFromForm]
+    private ScheduleEvent Input { get; set; } = new();
+
+    private async Task SaveAsync()
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+        db.Events.Add(Input);
+        await db.SaveChangesAsync();
+        NavigationManager.NavigateTo("/");
+    }
+}

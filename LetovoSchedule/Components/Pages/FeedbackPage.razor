@@ -1,0 +1,59 @@
+@page "/feedback"
+
+@using Microsoft.EntityFrameworkCore
+@using LetovoSchedule.Data
+
+@inject IDbContextFactory<ApplicationDbContext> DbFactory
+
+<PageTitle>Обратная связь</PageTitle>
+
+<h1>Обратная связь</h1>
+<p class="text-muted">Нашли ошибку или есть предложение по расписанию? Напишите нам.</p>
+
+@if (sent)
+{
+    <div class="alert alert-success" role="alert">
+        Спасибо! Ваше сообщение отправлено.
+    </div>
+}
+
+<EditForm Model="Input" OnValidSubmit="SendAsync" FormName="feedback" @key="formKey">
+    <DataAnnotationsValidator />
+    <div role="alert" aria-atomic="true">
+        <ValidationSummary class="text-danger" />
+    </div>
+
+    <div class="mb-3">
+        <label for="message" class="form-label">Сообщение</label>
+        <InputTextArea @bind-Value="Input.Message" id="message" class="form-control" rows="5" />
+        <ValidationMessage For="() => Input.Message" class="text-danger" />
+    </div>
+
+    <div class="mb-3">
+        <label for="contact" class="form-label">Контакт для ответа (необязательно)</label>
+        <InputText @bind-Value="Input.Contact" id="contact" class="form-control" placeholder="Email или телефон" />
+        <ValidationMessage For="() => Input.Contact" class="text-danger" />
+    </div>
+
+    <button type="submit" class="btn btn-primary">Отправить</button>
+</EditForm>
+
+@code {
+    [SupplyParameterFromForm]
+    private Feedback Input { get; set; } = new();
+
+    private bool sent;
+    private int formKey;
+
+    private async Task SendAsync()
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+        Input.CreatedAt = DateTime.Now;
+        db.Feedbacks.Add(Input);
+        await db.SaveChangesAsync();
+
+        Input = new Feedback();
+        formKey++;
+        sent = true;
+    }
+}

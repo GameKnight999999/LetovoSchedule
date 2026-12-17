@@ -1,0 +1,54 @@
+﻿@page "/"
+
+@using Microsoft.EntityFrameworkCore
+@using LetovoSchedule.Data
+
+@inject IDbContextFactory<ApplicationDbContext> DbFactory
+
+<PageTitle>Расписание мероприятий</PageTitle>
+
+<h1>Расписание мероприятий</h1>
+<p class="text-muted">Все общешкольные события учебного года.</p>
+
+@if (events is null)
+{
+    <p><em>Загрузка…</em></p>
+}
+else if (events.Count == 0)
+{
+    <p>Пока нет ни одного мероприятия.</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-striped table-hover align-middle">
+            <thead>
+                <tr>
+                    <th scope="col" style="width: 12rem;">Дата и время</th>
+                    <th scope="col" style="width: 16rem;">Название</th>
+                    <th scope="col">Описание</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in events)
+                {
+                    <tr>
+                        <td class="text-nowrap">@item.StartsAt.ToString("dd.MM.yyyy HH:mm")</td>
+                        <td>@item.Title</td>
+                        <td>@item.Description</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    private List<ScheduleEvent>? events;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+        events = await db.Events.AsNoTracking().OrderBy(e => e.StartsAt).ToListAsync();
+    }
+}
