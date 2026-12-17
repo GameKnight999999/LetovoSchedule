@@ -9,35 +9,41 @@ namespace LetovoSchedule.Data;
 public static class DbInitializer
 {
     public const string AdminRole = "Admin";
-    public const string AdminEmail = "admin@letovoschedule.local";
-    public const string AdminPassword = "Admin123!";
+
+    private const string DefaultAdminEmail = "admin@letovoschedule.local";
+    private const string DefaultAdminPassword = "Admin123!";
 
     public static async Task InitializeAsync(IServiceProvider services)
     {
         using var scope = services.CreateScope();
-        var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger(nameof(DbInitializer));
+        var provider = scope.ServiceProvider;
+        var logger = provider.GetRequiredService<ILoggerFactory>().CreateLogger(nameof(DbInitializer));
+        var config = provider.GetRequiredService<IConfiguration>();
 
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var db = provider.GetRequiredService<ApplicationDbContext>();
         await db.Database.MigrateAsync();
 
-        var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
+        var roleManager = provider.GetRequiredService<RoleManager<IdentityRole>>();
         if (!await roleManager.RoleExistsAsync(AdminRole))
         {
             await roleManager.CreateAsync(new IdentityRole(AdminRole));
         }
 
-        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-        var admin = await userManager.FindByEmailAsync(AdminEmail);
+        var adminEmail = config["SeedAdmin:Email"] ?? DefaultAdminEmail;
+        var adminPassword = config["SeedAdmin:Password"] ?? DefaultAdminPassword;
+
+        var userManager = provider.GetRequiredService<UserManager<ApplicationUser>>();
+        var admin = await userManager.FindByEmailAsync(adminEmail);
         if (admin is null)
         {
             admin = new ApplicationUser
             {
-                UserName = AdminEmail,
-                Email = AdminEmail,
+                UserName = adminEmail,
+                Email = adminEmail,
                 EmailConfirmed = true
             };
 
-            var result = await userManager.CreateAsync(admin, AdminPassword);
+            var result = await userManager.CreateAsync(admin, adminPassword);
             if (!result.Succeeded)
             {
                 logger.LogError("Не удалось создать администратора: {Errors}",
@@ -46,7 +52,7 @@ public static class DbInitializer
             }
 
             await userManager.AddToRoleAsync(admin, AdminRole);
-            logger.LogInformation("Создан администратор {Email} с ролью {Role}", AdminEmail, AdminRole);
+            logger.LogInformation("Создан администратор {Email} с ролью {Role}", adminEmail, AdminRole);
         }
 
         if (!await db.Events.AnyAsync())

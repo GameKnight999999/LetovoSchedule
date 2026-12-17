@@ -49,6 +49,15 @@
     [SupplyParameterFromForm]
     private ScheduleEvent Input { get; set; } = new();
 
+    protected override void OnInitialized()
+    {
+        if (Input.StartsAt == default)
+        {
+            var now = DateTime.Now;
+            Input.StartsAt = new DateTime(now.Year, now.Month, now.Day, now.Hour, now.Minute, 0);
+        }
+    }
+
     private async Task SaveAsync()
     {
         await using var db = await DbFactory.CreateDbContextAsync();

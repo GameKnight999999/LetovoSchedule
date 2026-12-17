@@ -1,4 +1,5 @@
-# TimesceduleLetovo
+# LetovoSchedule (TimesceduleLetovo)
+
 Поле |	Значение
 --- | ---
 Аудитория |	ученики 7–11 классов школы Летово и их родители
@@ -7,3 +8,57 @@
 Как решают сейчас |	постеры по школе; информация на экранах; посты в инсайд
 Наше решение (MVP) |	просмотр всех общешкольных событий
 Как поймём, что получилось |	трекеры посещаемости сайтов (Яндекс.Метрика)
+
+## Веб-приложение
+
+Blazor Web App (.NET 11, Interactive Server) + PostgreSQL + EF Core.
+
+### Возможности
+
+- Главная страница (`/`) — таблица мероприятий из БД: дата и время, название (`Title`), описание (`Description`). Доступна всем без входа.
+- Меню в левом верхнем углу:
+  - «Расписание» — главная страница;
+  - «Обратная связь» (`/feedback`) — форма обратной связи, сообщения сохраняются в БД;
+  - «Добавить мероприятие» (`/events/add`) — только для пользователей с ролью `Admin`;
+  - вход/регистрация или профиль/выход для авторизованных пользователей.
+- Аутентификация и роли — ASP.NET Core Identity (страницы `/Account/Login`, `/Account/Register` и т.д.).
+
+### Настройка и запуск
+
+1. Установите PostgreSQL и создайте базу и пользователя (пример):
+
+   ```sql
+   CREATE USER letovoschedule WITH PASSWORD 'letovoschedule';
+   CREATE DATABASE letovoschedule OWNER letovoschedule;
+   ```
+
+2. При необходимости измените строку подключения `ConnectionStrings:DefaultConnection` в
+   `LetovoSchedule/appsettings.json` или переопределите её переменной окружения
+   `ConnectionStrings__DefaultConnection` / через user-secrets.
+
+3. Запустите приложение:
+
+   ```bash
+   dotnet run --project LetovoSchedule
+   ```
+
+   При старте автоматически применяются миграции EF Core, создаётся роль `Admin`,
+   учётная запись администратора и несколько демонстрационных мероприятий
+   (если таблица `Events` пуста).
+
+4. Откройте http://localhost:5102.
+
+### Администратор по умолчанию
+
+- Email: `admin@letovoschedule.local`
+- Пароль: `Admin123!`
+
+Учётные данные можно переопределить через конфигурацию `SeedAdmin:Email` и
+`SeedAdmin:Password` (например, в `appsettings.Development.json` или user-secrets).
+
+### Миграции
+
+```bash
+dotnet tool restore
+dotnet tool run dotnet-ef migrations add <Name> --project LetovoSchedule --output-dir Data/Migrations
+```
