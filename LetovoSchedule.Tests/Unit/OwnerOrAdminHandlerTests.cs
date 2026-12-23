@@ -8,6 +8,7 @@ namespace LetovoSchedule.Tests.Unit;
 public class OwnerOrAdminHandlerTests
 {
     private static readonly OwnerOrAdminHandler Handler = new();
+    private static readonly OwnerOnlyHandler OwnerOnly = new();
 
     private sealed class Resource(string? owner) : IOwnedResource
     {
@@ -50,5 +51,21 @@ public class OwnerOrAdminHandlerTests
     public async Task ResourceWithoutOwner_IsDenied_ForRegularUser()
     {
         Assert.False(await IsAllowedAsync(TestHelpers.User("u1"), new Resource(null)));
+    }
+
+    private static async Task<bool> IsOwnerOnlyAllowedAsync(System.Security.Claims.ClaimsPrincipal user, IOwnedResource resource)
+    {
+        var requirement = new OwnerOnlyRequirement();
+        var context = new AuthorizationHandlerContext([requirement], user, resource);
+        await OwnerOnly.HandleAsync(context);
+        return context.HasSucceeded;
+    }
+
+    [Fact]
+    public async Task OwnerOnly_OwnerIsAllowed_AdminIsDenied_ForForeignPersonalResource()
+    {
+        Assert.True(await IsOwnerOnlyAllowedAsync(TestHelpers.User("u1"), new Resource("u1")));
+        Assert.False(await IsOwnerOnlyAllowedAsync(TestHelpers.Admin("admin"), new Resource("u1")));
+        Assert.False(await IsOwnerOnlyAllowedAsync(TestHelpers.User("u2"), new Resource("u1")));
     }
 }

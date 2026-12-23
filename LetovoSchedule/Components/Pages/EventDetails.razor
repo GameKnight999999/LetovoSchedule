@@ -1,0 +1,160 @@
+@page "/events/{Id:int}"
+
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Components.Authorization
+@using LetovoSchedule.Data
+@using LetovoSchedule.Services
+
+@inject IEventService EventService
+@inject IMarkdownRenderer Markdown
+@inject AuthenticationStateProvider AuthStateProvider
+@inject NavigationManager NavigationManager
+
+<PageTitle>@(item?.Event.Title ?? "Мероприятие")</PageTitle>
+
+<p><a href="/" class="link-secondary">← К расписанию</a></p>
+
+@if (loading)
+{
+    <p><em>Загрузка…</em></p>
+}
+else if (item is null)
+{
+    <div class="alert alert-warning" role="alert">Мероприятие не найдено или недоступно.</div>
+}
+else
+{
+    <h1>@item.Event.Title</h1>
+
+    <p class="text-muted">
+        @item.Event.StartsAt.ToString("dd.MM.yyyy HH:mm")
+        @if (item.Event.Scope == EventScope.Personal)
+        {
+            <span class="badge bg-secondary ms-2">Личное событие</span>
+        }
+        else
+        {
+            <span class="badge bg-primary ms-2">Общешкольное</span>
+        }
+    </p>
+
+    <div class="event-description">
+        @((MarkupString)Markdown.ToHtml(item.Event.Description))
+    </div>
+
+    @if (item.Event.Scope == EventScope.School)
+    {
+        <hr />
+        <p>Записались: <strong>@item.RegistrationsCount</strong></p>
+        @if (isAuthenticated)
+        {
+            @if (item.IsRegistered)
+            {
+                <button type="button" class="btn btn-outline-secondary" @onclick="UnregisterAsync">Отменить запись</button>
+            }
+            else
+            {
+                <button type="button" class="btn btn-primary" @onclick="RegisterAsync">Записаться</button>
+            }
+        }
+        else
+        {
+            <p class="text-muted"><a href="Account/Login">Войдите</a>, чтобы записаться на мероприятие.</p>
+        }
+    }
+
+    @if (canEdit)
+    {
+        <hr />
+        <a class="btn btn-outline-secondary" href="@($"/events/{item.Event.Id}/edit")">Изменить</a>
+        <button type="button" class="btn btn-outline-danger ms-2" @onclick="DeleteAsync">Удалить</button>
+    }
+
+    @if (error is not null)
+    {
+        <div class="alert alert-danger mt-3" role="alert">@error</div>
+    }
+    @if (message is not null)
+    {
+        <div class="alert alert-success mt-3" role="alert">@message</div>
+    }
+}
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    private EventWithCount? item;
+    private bool loading = true;
+    private bool isAuthenticated;
+    private bool isAdmin;
+    private bool canEdit;
+    private string? error;
+    private string? message;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        error = null;
+        var state = await AuthStateProvider.GetAuthenticationStateAsync();
+        isAuthenticated = state.User.Identity?.IsAuthenticated == true;
+        isAdmin = state.User.IsInRole(DbSeeder.AdminRole);
+        var userId = state.User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+        item = await EventService.GetEventAsync(Id, userId);
+        canEdit = item is not null && (
+            (item.Event.Scope == EventScope.Personal && item.Event.OwnerUserId == userId) ||
+            (item.Event.Scope == EventScope.School && isAdmin));
+        loading = false;
+    }
+
+    private async Task<ClaimsPrincipal> GetUserAsync() =>
+        (await AuthStateProvider.GetAuthenticationStateAsync()).User;
+
+    private async Task RegisterAsync()
+    {
+        error = null;
+        message = null;
+        var result = await EventService.RegisterAsync(Id, await GetUserAsync());
+        if (!result.Succeeded)
+        {
+            error = result.Error;
+            return;
+        }
+
+        message = "Вы записались на мероприятие.";
+        await LoadAsync();
+    }
+
+    private async Task UnregisterAsync()
+    {
+        error = null;
+        message = null;
+        var result = await EventService.UnregisterAsync(Id, await GetUserAsync());
+        if (!result.Succeeded)
+        {
+            error = result.Error;
+            return;
+        }
+
+        message = "Запись отменена.";
+        await LoadAsync();
+    }
+
+    private async Task DeleteAsync()
+    {
+        error = null;
+        var result = await EventService.DeleteEventAsync(Id, await GetUserAsync());
+        if (!result.Succeeded)
+        {
+            error = result.Error;
+            return;
+        }
+
+        NavigationManager.NavigateTo("/");
+    }
+}

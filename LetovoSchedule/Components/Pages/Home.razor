@@ -1,19 +1,32 @@
-﻿@page "/"
+@page "/"
 
 @using System.Security.Claims
+@using LetovoSchedule.Data
 @using LetovoSchedule.Services
 @using Microsoft.AspNetCore.Components.Authorization
 
 @inject IEventService EventService
+@inject IMarkdownRenderer Markdown
 @inject AuthenticationStateProvider AuthStateProvider
 
 <PageTitle>Расписание мероприятий</PageTitle>
 
 <h1>Расписание мероприятий</h1>
-<p class="text-muted">Все общешкольные события учебного года.</p>
+<p class="text-muted">Все общешкольные события учебного года и ваши личные события.</p>
+
+<div class="d-flex flex-wrap gap-2 mb-3">
+    @if (isAuthenticated)
+    {
+        <a class="btn btn-success" href="events/add?scope=personal">Добавить личное событие</a>
+    }
+    @if (isAdmin)
+    {
+        <a class="btn btn-primary" href="events/add?scope=school">Добавить общешкольное мероприятие</a>
+    }
+</div>
 
 <div class="row g-2 mb-3 align-items-center">
-    <div class="col-md-6">
+    <div class="col-md-5">
         <input type="search"
                class="form-control"
                placeholder="Поиск по названию или описанию…"
@@ -21,7 +34,7 @@
                value="@search"
                @oninput="OnSearchInput" />
     </div>
-    <div class="col-md-6">
+    <div class="col-md-4">
         <div class="btn-group" role="group" aria-label="Фильтр по времени">
             <button type="button" class="btn @(timeFilter == EventTimeFilter.All ? "btn-primary" : "btn-outline-primary")"
                     @onclick="() => SetTimeFilter(EventTimeFilter.All)">Все</button>
@@ -30,6 +43,13 @@
             <button type="button" class="btn @(timeFilter == EventTimeFilter.Past ? "btn-primary" : "btn-outline-primary")"
                     @onclick="() => SetTimeFilter(EventTimeFilter.Past)">Прошедшие</button>
         </div>
+    </div>
+    <div class="col-md-3">
+        <select class="form-select" aria-label="Тип событий" value="@ScopeValue" @onchange="OnScopeChanged">
+            <option value="all">Все типы</option>
+            <option value="school">Только общешкольные</option>
+            <option value="personal">Только мои личные</option>
+        </select>
     </div>
 </div>
 
@@ -52,11 +72,11 @@ else
         <table class="table table-striped table-hover align-middle">
             <thead>
                 <tr>
-                    <th scope="col" style="width: 12rem;">Дата и время</th>
-                    <th scope="col" style="width: 16rem;">Название</th>
+                    <th scope="col" style="width: 11rem;">Дата и время</th>
+                    <th scope="col" style="width: 15rem;">Название</th>
                     <th scope="col">Описание</th>
-                    <th scope="col" style="width: 10rem;">Записались</th>
-                    <th scope="col" style="width: 12rem;"></th>
+                    <th scope="col" style="width: 8rem;">Записались</th>
+                    <th scope="col" style="width: 13rem;"></th>
                 </tr>
             </thead>
             <tbody>
@@ -64,24 +84,31 @@ else
                 {
                     <tr>
                         <td class="text-nowrap">@item.Event.StartsAt.ToString("dd.MM.yyyy HH:mm")</td>
-                        <td>@item.Event.Title</td>
-                        <td>@item.Event.Description</td>
-                        <td>@item.RegistrationsCount</td>
+                        <td>
+                            <a href="@($"events/{item.Event.Id}")">@item.Event.Title</a>
+                            @if (item.Event.Scope == EventScope.Personal)
+                            {
+                                <div><span class="badge bg-secondary">Личное</span></div>
+                            }
+                        </td>
+                        <td class="event-preview">@Markdown.ToPlainText(item.Event.Description)</td>
+                        <td>@(item.Event.Scope == EventScope.School ? item.RegistrationsCount : "—")</td>
                         <td class="text-nowrap">
-                            @if (isAuthenticated)
+                            <a class="btn btn-sm btn-outline-secondary" href="@($"events/{item.Event.Id}")">Подробнее</a>
+                            @if (item.Event.Scope == EventScope.School && isAuthenticated)
                             {
                                 @if (item.IsRegistered)
                                 {
-                                    <button type="button" class="btn btn-sm btn-outline-secondary"
+                                    <button type="button" class="btn btn-sm btn-outline-secondary ms-1"
                                             @onclick="() => UnregisterAsync(item.Event.Id)">Отменить</button>
                                 }
                                 else
                                 {
-                                    <button type="button" class="btn btn-sm btn-outline-primary"
+                                    <button type="button" class="btn btn-sm btn-outline-primary ms-1"
                                             @onclick="() => RegisterAsync(item.Event.Id)">Записаться</button>
                                 }
                             }
-                            @if (isAdmin)
+                            @if (CanEdit(item))
                             {
                                 <a class="btn btn-sm btn-outline-secondary ms-1" href="@($"events/{item.Event.Id}/edit")">Изменить</a>
                             }
@@ -97,20 +124,37 @@ else
     private List<EventWithCount>? events;
     private string search = string.Empty;
     private EventTimeFilter timeFilter = EventTimeFilter.All;
+    private EventScopeFilter scopeFilter = EventScopeFilter.All;
     private string? error;
     private bool isAuthenticated;
     private bool isAdmin;
     private string? userId;
     private CancellationTokenSource? searchCts;
 
+    private string ScopeValue => scopeFilter switch
+    {
+        EventScopeFilter.SchoolOnly => "school",
+        EventScopeFilter.PersonalOnly => "personal",
+        _ => "all"
+    };
+
     protected override async Task OnInitializedAsync()
     {
         var state = await AuthStateProvider.GetAuthenticationStateAsync();
         isAuthenticated = state.User.Identity?.IsAuthenticated == true;
-        isAdmin = state.User.IsInRole("Admin");
+        isAdmin = state.User.IsInRole(DbSeeder.AdminRole);
         userId = state.User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!isAuthenticated)
+        {
+            scopeFilter = EventScopeFilter.All;
+        }
+
         await LoadAsync();
     }
+
+    private bool CanEdit(EventWithCount item) =>
+        (item.Event.Scope == EventScope.School && isAdmin) ||
+        (item.Event.Scope == EventScope.Personal && item.Event.OwnerUserId == userId);
 
     private async Task OnSearchInput(ChangeEventArgs e)
     {
@@ -136,12 +180,23 @@ else
         await LoadAsync();
     }
 
+    private async Task OnScopeChanged(ChangeEventArgs e)
+    {
+        scopeFilter = e.Value?.ToString() switch
+        {
+            "school" => EventScopeFilter.SchoolOnly,
+            "personal" when isAuthenticated => EventScopeFilter.PersonalOnly,
+            _ => EventScopeFilter.All
+        };
+        await LoadAsync();
+    }
+
     private async Task LoadAsync()
     {
         error = null;
         try
         {
-            events = (await EventService.GetEventsAsync(new EventFilter(search, timeFilter), userId))
+            events = (await EventService.GetEventsAsync(new EventFilter(search, timeFilter, scopeFilter), userId))
                 .ToList();
         }
         catch (Exception)

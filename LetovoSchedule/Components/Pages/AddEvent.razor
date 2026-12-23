@@ -7,7 +7,7 @@
 @using LetovoSchedule.Models
 @using LetovoSchedule.Services
 
-@attribute [Authorize(Policy = Policies.AdminOnly)]
+@attribute [Authorize]
 
 @inject IEventService EventService
 @inject AuthenticationStateProvider AuthStateProvider
@@ -23,7 +23,7 @@
 }
 
 <div class="row">
-    <div class="col-lg-7">
+    <div class="col-lg-8">
         <EditForm Model="Input" OnValidSubmit="SaveAsync" FormName="add-event">
             <DataAnnotationsValidator />
             <div role="alert" aria-atomic="true">
@@ -43,10 +43,25 @@
             </div>
 
             <div class="mb-3">
-                <label for="description" class="form-label">Описание</label>
-                <InputTextArea @bind-Value="Input.Description" id="description" class="form-control" rows="5" />
+                <label for="description" class="form-label">Описание (поддерживается Markdown)</label>
+                <InputTextArea @bind-Value="Input.Description" id="description" class="form-control" rows="8" maxlength="4000" />
                 <ValidationMessage For="() => Input.Description" class="text-danger" />
+                <div class="form-text">
+                    Поддерживается Markdown: **жирный**, *курсив*, списки, ссылки, заголовки. HTML-теги не выполняются.
+                </div>
             </div>
+
+            @if (isAdmin)
+            {
+                <div class="form-check mb-3">
+                    <InputCheckbox @bind-Value="Input.IsPersonal" id="isPersonal" class="form-check-input" />
+                    <label for="isPersonal" class="form-check-label">Личное событие (видно только мне)</label>
+                </div>
+            }
+            else
+            {
+                <p class="text-muted">Событие будет личным: его увидите только вы.</p>
+            }
 
             <button type="submit" class="btn btn-primary">Сохранить</button>
             <a class="btn btn-secondary ms-2" href="/">Отмена</a>
@@ -58,10 +73,18 @@
     [SupplyParameterFromForm]
     private EventFormModel Input { get; set; } = new();
 
-    private string? error;
+    [SupplyParameterFromQuery]
+    private string? Scope { get; set; }
 
-    protected override void OnInitialized()
+    private string? error;
+    private bool isAdmin;
+
+    protected override async Task OnInitializedAsync()
     {
+        var user = (await AuthStateProvider.GetAuthenticationStateAsync()).User;
+        isAdmin = user.IsInRole(LetovoSchedule.Data.DbSeeder.AdminRole);
+        Input.IsPersonal = !isAdmin || string.Equals(Scope, "personal", StringComparison.OrdinalIgnoreCase);
+
         if (Input.StartsAt == default)
         {
             var now = DateTime.Now;
@@ -73,7 +96,12 @@
     {
         error = null;
         var user = (await AuthStateProvider.GetAuthenticationStateAsync()).User;
-        var result = await EventService.CreateEventAsync(Input.Title, Input.StartsAt, Input.Description, user);
+
+        // Личное событие создаёт любой авторизованный пользователь, школьное — только админ
+        // (права дополнительно проверяются в сервисе).
+        var result = Input.IsPersonal
+            ? await EventService.CreatePersonalEventAsync(Input.Title, Input.StartsAt, Input.Description, user)
+            : await EventService.CreateEventAsync(Input.Title, Input.StartsAt, Input.Description, user);
         if (!result.Succeeded)
         {
             error = result.Error;

@@ -4,7 +4,7 @@ namespace LetovoSchedule.Models;
 
 /// <summary>
 /// Модель формы мероприятия. Отделена от сущности ScheduleEvent,
-/// чтобы форма не могла подменить служебные поля (Id, автора, версию).
+/// чтобы форма не могла подменить служебные поля (Id, владельца, версию).
 /// </summary>
 public sealed class EventFormModel
 {
@@ -19,8 +19,11 @@ public sealed class EventFormModel
 
     [Required(ErrorMessage = "Укажите описание")]
     [StringLength(4000, ErrorMessage = "Описание не должно превышать 4000 символов")]
-    [Display(Name = "Описание")]
+    [Display(Name = "Описание (поддерживается Markdown)")]
     public string Description { get; set; } = string.Empty;
+
+    /// <summary>Тип события: школьное (только администратор) или личное.</summary>
+    public bool IsPersonal { get; set; }
 
     /// <summary>
     /// Версия записи, с которой работает пользователь (для оптимистической блокировки).

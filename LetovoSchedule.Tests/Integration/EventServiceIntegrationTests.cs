@@ -95,21 +95,56 @@ public class EventServiceIntegrationTests(PostgresFixture fixture)
     }
 
     [Fact]
-    public async Task Update_ByNonOwner_IsDenied()
+    public async Task SchoolEvent_CanOnlyBeEditedByAdmin_PersonalOnlyByOwner()
     {
         await EnsureUsersAsync("admin", "owner", "stranger");
         var service = CreateService();
-        var created = await service.CreateEventAsync(UniqueTitle("Владение"), new DateTime(2030, 8, 1, 10, 0, 0), "Описание", TestHelpers.Admin("admin"));
-        Assert.True(created.Succeeded);
 
-        var current = (await service.GetEventAsync(created.Value, "owner"))!;
+        // Пользователь не может создать школьное событие.
+        var schoolAttempt = await service.CreateEventAsync(UniqueTitle("Чужое школьное"), new DateTime(2030, 8, 1, 10, 0, 0), "Описание", TestHelpers.User("owner"));
+        Assert.False(schoolAttempt.Succeeded);
 
-        var byStranger = await service.UpdateEventAsync(created.Value, "Чужое", current.Event.StartsAt, "Описание", current.Event.Version, TestHelpers.User("stranger"));
-        Assert.False(byStranger.Succeeded);
-        Assert.Contains("прав", byStranger.Error);
+        // Школьное событие создаёт администратор и никто, кроме администратора, не меняет.
+        var school = await service.CreateEventAsync(UniqueTitle("Школьное"), new DateTime(2030, 8, 1, 10, 0, 0), "Описание", TestHelpers.Admin("admin"));
+        Assert.True(school.Succeeded);
+        var schoolItem = (await service.GetEventAsync(school.Value, "owner"))!;
+        var byOwner = await service.UpdateEventAsync(school.Value, "Чужое", schoolItem.Event.StartsAt, "Описание", schoolItem.Event.Version, TestHelpers.User("owner"));
+        Assert.False(byOwner.Succeeded);
+        Assert.Contains("прав", byOwner.Error);
+        var byAdmin = await service.UpdateEventAsync(school.Value, "Школьное 2", schoolItem.Event.StartsAt, "Описание", schoolItem.Event.Version, TestHelpers.Admin("admin"));
+        Assert.True(byAdmin.Succeeded, byAdmin.Error);
 
-        var byOwner = await service.UpdateEventAsync(created.Value, "Своё", current.Event.StartsAt, "Описание", current.Event.Version, TestHelpers.User("owner"));
-        Assert.True(byOwner.Succeeded, byOwner.Error);
+        // Личное событие создаёт пользователь, его не видит и не меняет другой пользователь.
+        var personal = await service.CreatePersonalEventAsync(UniqueTitle("Личное"), new DateTime(2030, 8, 2, 10, 0, 0), "Описание", TestHelpers.User("owner"));
+        Assert.True(personal.Succeeded);
+
+        Assert.NotNull(await service.GetEventAsync(personal.Value, "owner"));
+
+        // Для чужого и для анонима личное событие не существует (нет IDOR на чтении).
+        Assert.Null(await service.GetEventAsync(personal.Value, "stranger"));
+        Assert.Null(await service.GetEventAsync(personal.Value, null));
+        Assert.DoesNotContain(await service.GetEventsAsync(new EventFilter(), "stranger"), e => e.Event.Id == personal.Value);
+        Assert.DoesNotContain(await service.GetEventsAsync(new EventFilter(), null), e => e.Event.Id == personal.Value);
+        Assert.Contains(await service.GetEventsAsync(new EventFilter(), "owner"), e => e.Event.Id == personal.Value);
+
+        var personalItem = (await service.GetEventAsync(personal.Value, "owner"))!;
+        var personalByStranger = await service.UpdateEventAsync(personal.Value, "Чужое", personalItem.Event.StartsAt, "Описание", personalItem.Event.Version, TestHelpers.User("stranger"));
+        Assert.False(personalByStranger.Succeeded);
+        Assert.Contains("прав", personalByStranger.Error);
+
+        var personalByOwner = await service.UpdateEventAsync(personal.Value, "Своё", personalItem.Event.StartsAt, "Описание", personalItem.Event.Version, TestHelpers.User("owner"));
+        Assert.True(personalByOwner.Succeeded, personalByOwner.Error);
+
+        // Даже администратор не видит и не меняет чужое личное событие.
+        Assert.Null(await service.GetEventAsync(personal.Value, "admin"));
+        var personalByAdmin = await service.UpdateEventAsync(personal.Value, "Чужое", personalItem.Event.StartsAt, "Описание", personalItem.Event.Version, TestHelpers.Admin("admin"));
+        Assert.False(personalByAdmin.Succeeded);
+        Assert.Contains("прав", personalByAdmin.Error);
+        Assert.False((await service.DeleteEventAsync(personal.Value, TestHelpers.Admin("admin"))).Succeeded);
+
+        // На личное событие нельзя записаться.
+        var registerPersonal = await service.RegisterAsync(personal.Value, TestHelpers.User("owner"));
+        Assert.False(registerPersonal.Succeeded);
     }
 
     [Fact]
@@ -149,7 +184,7 @@ public class EventServiceIntegrationTests(PostgresFixture fixture)
             Title = "   ",
             Description = "Описание",
             StartsAt = new DateTime(2030, 10, 1, 10, 0, 0),
-            CreatedByUserId = "admin"
+            OwnerUserId = "admin", Scope = EventScope.School
         });
 
         var ex = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());

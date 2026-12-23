@@ -5,7 +5,17 @@ using LetovoSchedule.Authorization;
 namespace LetovoSchedule.Data;
 
 /// <summary>
-/// Запись расписания: мероприятие школы.
+/// Область видимости события: школьное видят все, личное — только владелец.
+/// </summary>
+public enum EventScope
+{
+    School = 0,
+    Personal = 1
+}
+
+/// <summary>
+/// Запись расписания: школьное или личное мероприятие.
+/// Полное описание хранится в Markdown и рендерится в HTML на странице события.
 /// </summary>
 public class ScheduleEvent : IOwnedResource
 {
@@ -20,13 +30,17 @@ public class ScheduleEvent : IOwnedResource
     [Display(Name = "Название")]
     public string Title { get; set; } = string.Empty;
 
+    /// <summary>Описание в формате Markdown (не рендерится при вводе).</summary>
     [Required(ErrorMessage = "Укажите описание")]
     [StringLength(4000, ErrorMessage = "Описание не должно превышать 4000 символов")]
-    [Display(Name = "Описание")]
+    [Display(Name = "Описание (Markdown)")]
     public string Description { get; set; } = string.Empty;
 
-    /// <summary>Автор записи (внешний ключ на AspNetUsers).</summary>
-    public string CreatedByUserId { get; set; } = string.Empty;
+    [Display(Name = "Тип события")]
+    public EventScope Scope { get; set; } = EventScope.School;
+
+    /// <summary>Владелец записи: автор личного события или администратор школьного.</summary>
+    public string OwnerUserId { get; set; } = string.Empty;
 
     /// <summary>
     /// Токен версии (optimistic concurrency). В PostgreSQL хранится
@@ -35,5 +49,5 @@ public class ScheduleEvent : IOwnedResource
     public uint Version { get; set; }
 
     [NotMapped]
-    string? IOwnedResource.OwnerUserId => CreatedByUserId;
+    string? IOwnedResource.OwnerUserId => OwnerUserId;
 }

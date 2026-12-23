@@ -55,8 +55,11 @@ builder.Services.AddAuthorization(options =>
     options.AddPolicy(Policies.AdminOnly, policy => policy.RequireRole(DbSeeder.AdminRole));
     options.AddPolicy(Policies.OwnerOrAdmin, policy =>
         policy.AddRequirements(new OwnerOrAdminRequirement()));
+    options.AddPolicy(Policies.OwnerOnly, policy =>
+        policy.AddRequirements(new OwnerOnlyRequirement()));
 });
 builder.Services.AddSingleton<IAuthorizationHandler, OwnerOrAdminHandler>();
+builder.Services.AddSingleton<IAuthorizationHandler, OwnerOnlyHandler>();
 
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
     ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
@@ -79,6 +82,7 @@ builder.Services.AddSingleton<IEmailSender<ApplicationUser>, IdentityNoOpEmailSe
 // Сервисы бизнес-логики (подключаются через DI).
 builder.Services.AddScoped<IEventService, EventService>();
 builder.Services.AddScoped<IFeedbackService, FeedbackService>();
+builder.Services.AddSingleton<IMarkdownRenderer, MarkdownRenderer>();
 
 var app = builder.Build();
 

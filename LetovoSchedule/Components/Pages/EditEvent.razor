@@ -55,8 +55,8 @@ else
                 </div>
 
                 <div class="mb-3">
-                    <label for="description" class="form-label">Описание</label>
-                    <InputTextArea @bind-Value="Input.Description" id="description" class="form-control" rows="5" />
+                    <label for="description" class="form-label">Описание (поддерживается Markdown)</label>
+                    <InputTextArea @bind-Value="Input.Description" id="description" class="form-control" rows="8" maxlength="4000" />
                     <ValidationMessage For="() => Input.Description" class="text-danger" />
                 </div>
 
@@ -89,9 +89,11 @@ else
             return;
         }
 
-        // Политика владельца: страница доступна автору записи или администратору.
-        var auth = await AuthorizationService.AuthorizeAsync(user, found.Event, Policies.OwnerOrAdmin);
-        if (!auth.Succeeded)
+        // Школьное событие редактирует только администратор, личное — только владелец.
+        var isAllowed = found.Event.Scope == LetovoSchedule.Data.EventScope.School
+            ? user.IsInRole(LetovoSchedule.Data.DbSeeder.AdminRole)
+            : (await AuthorizationService.AuthorizeAsync(user, found.Event, Policies.OwnerOnly)).Succeeded;
+        if (!isAllowed)
         {
             denied = true;
             loading = false;

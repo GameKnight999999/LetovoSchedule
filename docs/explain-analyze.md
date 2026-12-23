@@ -58,13 +58,14 @@ Execution Time: 2.297 ms
 | Объект | Зачем |
 | --- | --- |
 | `UX_EventRegistrations_Event_User` (UNIQUE `EventId, UserId`) | Запрещает дублирующую запись на мероприятие; защищает от гонки при одновременных нажатиях «Записаться» (сервис ловит `23505` и считает запись успешной). |
-| `UX_Events_Title_StartsAt` (UNIQUE `Title, StartsAt`) | Запрещает дубли мероприятий; при нарушении сервис возвращает понятное сообщение «Мероприятие с таким названием и датой уже существует». |
+| `UX_Events_School_Title_StartsAt` (частичный UNIQUE `Title, StartsAt` WHERE `Scope = 0`) | Запрещает дубли школьных мероприятий; при нарушении сервис возвращает «Мероприятие с таким названием и датой уже существует». |
+| `UX_Events_Personal_Owner_Title_StartsAt` (частичный UNIQUE `OwnerUserId, Title, StartsAt` WHERE `Scope = 1`) | Личные события уникальны только внутри владельца — разные пользователи могут иметь одинаковые личные записи. |
 | `IX_EventRegistrations_UserId` | Выборка записей пользователя. |
-| `IX_Events_CreatedByUserId` | Поиск мероприятий автора (FK + проверка владельца). |
+| `IX_Events_OwnerUserId` | Поиск мероприятий владельца (FK + права на личные события). |
 | `IX_Feedbacks_AuthorUserId`, `IX_Feedbacks_CreatedAt` | «Мои обращения» и сортировка обращений по дате. |
-| `CK_Events_Title_NotEmpty`, `CK_Events_Description_NotEmpty`, `CK_Events_Title_Length` | CHECK-ограничения БД: пустые/слишком длинные значения не попадут в базу даже в обход сервиса. |
+| `CK_Events_Title_NotEmpty`, `CK_Events_Description_NotEmpty`, `CK_Events_Title_Length`, `CK_Events_Scope_Valid` | CHECK-ограничения БД: пустые/слишком длинные значения и неверный тип события не попадут в базу даже в обход сервиса. |
 | `CK_Feedbacks_Message_NotEmpty` | То же для обратной связи. |
-| FK `FK_Events_AspNetUsers_CreatedByUserId` (`ON DELETE RESTRICT`) | Автор мероприятия должен существовать; пользователя с мероприятиями нельзя удалить. |
+| FK `FK_Events_AspNetUsers_OwnerUserId` (`ON DELETE RESTRICT`) | Владелец мероприятия должен существовать; пользователя с мероприятиями нельзя удалить. |
 | FK `FK_EventRegistrations_*` (`ON DELETE CASCADE`) | Записи удаляются вместе с мероприятием или пользователем. |
 
 Защита от потерянных обновлений: для `ScheduleEvent.Version` используется

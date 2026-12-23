@@ -11,16 +11,34 @@ namespace LetovoSchedule.Services;
 /// <summary>
 /// Бизнес-логика мероприятий. Проверки прав (роль администратора и владение
 /// записью) выполняются здесь через IAuthorizationService, а не только в UI.
+/// Школьные события видит каждый, личные — только владелец.
 /// </summary>
 public sealed class EventService(
     IDbContextFactory<ApplicationDbContext> dbFactory,
     IAuthorizationService authorization,
     ILogger<EventService> logger) : IEventService
 {
+    public const int MaxTitleLength = 200;
+    public const int MaxDescriptionLength = 4000;
+
     public async Task<IReadOnlyList<EventWithCount>> GetEventsAsync(EventFilter filter, string? currentUserId, CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var query = db.Events.AsNoTracking();
+
+        // Права на чтение: школьные события + личные текущего пользователя.
+        query = query.Where(e =>
+            e.Scope == EventScope.School ||
+            (currentUserId != null && e.OwnerUserId == currentUserId));
+
+        if (filter.Scope == EventScopeFilter.SchoolOnly)
+        {
+            query = query.Where(e => e.Scope == EventScope.School);
+        }
+        else if (filter.Scope == EventScopeFilter.PersonalOnly)
+        {
+            query = query.Where(e => e.Scope == EventScope.Personal);
+        }
 
         if (!string.IsNullOrWhiteSpace(filter.Search))
         {
@@ -42,10 +60,14 @@ public sealed class EventService(
         // Один SQL-запрос с коррелированными подзапросами — без N+1.
         return await query
             .OrderBy(e => e.StartsAt)
+            .ThenBy(e => e.Id)
             .Select(e => new EventWithCount(
                 e,
-                db.EventRegistrations.Count(r => r.EventId == e.Id),
-                currentUserId != null && db.EventRegistrations.Any(r => r.EventId == e.Id && r.UserId == currentUserId)))
+                e.Scope == EventScope.School
+                    ? db.EventRegistrations.Count(r => r.EventId == e.Id)
+                    : 0,
+                e.Scope == EventScope.School && currentUserId != null &&
+                    db.EventRegistrations.Any(r => r.EventId == e.Id && r.UserId == currentUserId)))
             .ToListAsync(ct);
     }
 
@@ -54,19 +76,38 @@ public sealed class EventService(
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         return await db.Events.AsNoTracking()
             .Where(e => e.Id == id)
+            .Where(e => e.Scope == EventScope.School ||
+                        (currentUserId != null && e.OwnerUserId == currentUserId))
             .Select(e => new EventWithCount(
                 e,
-                db.EventRegistrations.Count(r => r.EventId == e.Id),
-                currentUserId != null && db.EventRegistrations.Any(r => r.EventId == e.Id && r.UserId == currentUserId)))
+                e.Scope == EventScope.School
+                    ? db.EventRegistrations.Count(r => r.EventId == e.Id)
+                    : 0,
+                e.Scope == EventScope.School && currentUserId != null &&
+                    db.EventRegistrations.Any(r => r.EventId == e.Id && r.UserId == currentUserId)))
             .SingleOrDefaultAsync(ct);
     }
 
-    public async Task<ServiceResult<int>> CreateEventAsync(string title, DateTime startsAt, string description, ClaimsPrincipal actor, CancellationToken ct = default)
+    public Task<ServiceResult<int>> CreateEventAsync(string title, DateTime startsAt, string description, ClaimsPrincipal actor, CancellationToken ct = default) =>
+        CreateAsync(title, startsAt, description, EventScope.School, actor, ct);
+
+    public Task<ServiceResult<int>> CreatePersonalEventAsync(string title, DateTime startsAt, string description, ClaimsPrincipal actor, CancellationToken ct = default) =>
+        CreateAsync(title, startsAt, description, EventScope.Personal, actor, ct);
+
+    private async Task<ServiceResult<int>> CreateAsync(
+        string title, DateTime startsAt, string description, EventScope scope, ClaimsPrincipal actor, CancellationToken ct)
     {
-        if (!(await authorization.AuthorizeAsync(actor, Policies.AdminOnly)).Succeeded)
+        var actorUserId = actor.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(actorUserId))
         {
-            logger.LogWarning("Пользователь {User} без прав администратора пытался создать мероприятие", actor.Identity?.Name);
-            return ServiceResult<int>.Fail("Недостаточно прав для добавления мероприятия.");
+            return ServiceResult<int>.Fail("Войдите, чтобы создать мероприятие.");
+        }
+
+        if (scope == EventScope.School &&
+            !(await authorization.AuthorizeAsync(actor, Policies.AdminOnly)).Succeeded)
+        {
+            logger.LogWarning("Пользователь {User} без прав администратора пытался создать школьное мероприятие", actor.Identity?.Name);
+            return ServiceResult<int>.Fail("Недостаточно прав для добавления общешкольного мероприятия.");
         }
 
         title = title.Trim();
@@ -78,16 +119,14 @@ public sealed class EventService(
             return ServiceResult<int>.Fail(validation);
         }
 
-        var actorUserId = actor.FindFirstValue(ClaimTypes.NameIdentifier)
-            ?? throw new InvalidOperationException("У пользователя нет идентификатора.");
-
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var entity = new ScheduleEvent
         {
             Title = title,
             StartsAt = startsAt,
             Description = description,
-            CreatedByUserId = actorUserId
+            Scope = scope,
+            OwnerUserId = actorUserId
         };
 
         db.Events.Add(entity);
@@ -98,10 +137,10 @@ public sealed class EventService(
         catch (DbUpdateException ex)
         {
             logger.LogWarning(ex, "Не удалось создать мероприятие {Title}", title);
-            return ServiceResult<int>.Fail(DescribeDbError(ex));
+            return ServiceResult<int>.Fail(DescribeDbError(ex, scope));
         }
 
-        logger.LogInformation("Создано мероприятие {EventId} пользователем {UserId}", entity.Id, actorUserId);
+        logger.LogInformation("Создано мероприятие {EventId} ({Scope}) пользователем {UserId}", entity.Id, scope, actorUserId);
         return ServiceResult<int>.Ok(entity.Id);
     }
 
@@ -123,8 +162,12 @@ public sealed class EventService(
             return ServiceResult.Fail("Мероприятие не найдено.");
         }
 
-        // Политика владельца: изменять запись может только автор или администратор.
-        if (!(await authorization.AuthorizeAsync(actor, entity, Policies.OwnerOrAdmin)).Succeeded)
+        // Школьное событие меняет только администратор, личное — строго его владелец
+        // (политика OwnerOnly, без обхода для администратора).
+        var allowed = entity.Scope == EventScope.School
+            ? (await authorization.AuthorizeAsync(actor, Policies.AdminOnly)).Succeeded
+            : (await authorization.AuthorizeAsync(actor, entity, Policies.OwnerOnly)).Succeeded;
+        if (!allowed)
         {
             logger.LogWarning("Пользователь {User} пытался изменить чужое мероприятие {EventId}", actor.Identity?.Name, id);
             return ServiceResult.Fail("Недостаточно прав для изменения этого мероприятия.");
@@ -149,7 +192,7 @@ public sealed class EventService(
         catch (DbUpdateException ex)
         {
             logger.LogWarning(ex, "Не удалось изменить мероприятие {EventId}", id);
-            return ServiceResult.Fail(DescribeDbError(ex));
+            return ServiceResult.Fail(DescribeDbError(ex, entity.Scope));
         }
 
         logger.LogInformation("Изменено мероприятие {EventId} пользователем {User}", id, actor.Identity?.Name);
@@ -165,7 +208,10 @@ public sealed class EventService(
             return ServiceResult.Ok();
         }
 
-        if (!(await authorization.AuthorizeAsync(actor, entity, Policies.OwnerOrAdmin)).Succeeded)
+        var allowed = entity.Scope == EventScope.School
+            ? (await authorization.AuthorizeAsync(actor, Policies.AdminOnly)).Succeeded
+            : (await authorization.AuthorizeAsync(actor, entity, Policies.OwnerOnly)).Succeeded;
+        if (!allowed)
         {
             logger.LogWarning("Пользователь {User} пытался удалить чужое мероприятие {EventId}", actor.Identity?.Name, id);
             return ServiceResult.Fail("Недостаточно прав для удаления этого мероприятия.");
@@ -186,9 +232,18 @@ public sealed class EventService(
         }
 
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        if (!await db.Events.AnyAsync(e => e.Id == eventId, ct))
+        var eventInfo = await db.Events
+            .Where(e => e.Id == eventId)
+            .Select(e => new { e.Scope, e.OwnerUserId })
+            .SingleOrDefaultAsync(ct);
+        if (eventInfo is null || (eventInfo.Scope == EventScope.Personal && eventInfo.OwnerUserId != userId))
         {
             return ServiceResult.Fail("Мероприятие не найдено.");
+        }
+
+        if (eventInfo.Scope == EventScope.Personal)
+        {
+            return ServiceResult.Fail("На личные события записываться не нужно — они видны только вам.");
         }
 
         // Повторная запись идемпотентна; от гонок защищает уникальный индекс.
@@ -244,9 +299,9 @@ public sealed class EventService(
     private static string? Validate(string title, string description, DateTime startsAt)
     {
         if (string.IsNullOrWhiteSpace(title)) return "Укажите название мероприятия.";
-        if (title.Length > 200) return "Название не должно превышать 200 символов.";
+        if (title.Length > MaxTitleLength) return $"Название не должно превышать {MaxTitleLength} символов.";
         if (string.IsNullOrWhiteSpace(description)) return "Укажите описание мероприятия.";
-        if (description.Length > 4000) return "Описание не должно превышать 4000 символов.";
+        if (description.Length > MaxDescriptionLength) return $"Описание не должно превышать {MaxDescriptionLength} символов.";
         if (startsAt == default) return "Укажите дату и время мероприятия.";
         return null;
     }
@@ -257,9 +312,11 @@ public sealed class EventService(
     private static bool IsForeignKeyViolation(DbUpdateException ex) =>
         ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation };
 
-    private static string DescribeDbError(DbUpdateException ex) =>
+    private static string DescribeDbError(DbUpdateException ex, EventScope scope) =>
         ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation }
-            ? "Мероприятие с таким названием и датой уже существует."
+            ? (scope == EventScope.Personal
+                ? "У вас уже есть личное событие с таким названием и датой."
+                : "Мероприятие с таким названием и датой уже существует.")
             : "Не удалось сохранить мероприятие. Проверьте введённые данные.";
 
     private static string EscapeLike(string value) =>

@@ -35,8 +35,10 @@ internal static class TestHelpers
         {
             options.AddPolicy(Policies.AdminOnly, p => p.RequireRole(DbSeeder.AdminRole));
             options.AddPolicy(Policies.OwnerOrAdmin, p => p.AddRequirements(new OwnerOrAdminRequirement()));
+            options.AddPolicy(Policies.OwnerOnly, p => p.AddRequirements(new OwnerOnlyRequirement()));
         });
         services.AddSingleton<IAuthorizationHandler, OwnerOrAdminHandler>();
+        services.AddSingleton<IAuthorizationHandler, OwnerOnlyHandler>();
         return services.BuildServiceProvider().GetRequiredService<IAuthorizationService>();
     }
 

@@ -17,7 +17,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223121618_UpgradeLevel7";
+    public override string LastMigrationId => "20261223195423_PersonalEventsAndMarkdown";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -170,15 +170,18 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
 
-                b.Property<string>("CreatedByUserId")
-                    .IsRequired()
-                    .HasMaxLength(450)
-                    .HasColumnType("character varying(450)");
-
                 b.Property<string>("Description")
                     .IsRequired()
                     .HasMaxLength(4000)
                     .HasColumnType("character varying(4000)");
+
+                b.Property<string>("OwnerUserId")
+                    .IsRequired()
+                    .HasMaxLength(450)
+                    .HasColumnType("character varying(450)");
+
+                b.Property<int>("Scope")
+                    .HasColumnType("integer");
 
                 b.Property<DateTime>("StartsAt")
                     .HasColumnType("timestamp without time zone");
@@ -196,19 +199,27 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id");
 
-                b.HasIndex("CreatedByUserId")
-                    .HasDatabaseName("IX_Events_CreatedByUserId");
+                b.HasIndex("OwnerUserId")
+                    .HasDatabaseName("IX_Events_OwnerUserId");
 
                 b.HasIndex("StartsAt")
                     .HasDatabaseName("IX_Events_StartsAt");
 
                 b.HasIndex("Title", "StartsAt")
                     .IsUnique()
-                    .HasDatabaseName("UX_Events_Title_StartsAt");
+                    .HasDatabaseName("UX_Events_School_Title_StartsAt")
+                    .HasFilter("\"Scope\" = 0");
+
+                b.HasIndex("OwnerUserId", "Title", "StartsAt")
+                    .IsUnique()
+                    .HasDatabaseName("UX_Events_Personal_Owner_Title_StartsAt")
+                    .HasFilter("\"Scope\" = 1");
 
                 b.ToTable("Events", t =>
                     {
                         t.HasCheckConstraint("CK_Events_Description_NotEmpty", "length(btrim(\"Description\")) > 0");
+
+                        t.HasCheckConstraint("CK_Events_Scope_Valid", "\"Scope\" IN (0, 1)");
 
                         t.HasCheckConstraint("CK_Events_Title_Length", "char_length(\"Title\") <= 200");
 
@@ -428,10 +439,10 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
             {
                 b.HasOne("LetovoSchedule.Data.ApplicationUser", null)
                     .WithMany()
-                    .HasForeignKey("CreatedByUserId")
+                    .HasForeignKey("OwnerUserId")
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired()
-                    .HasConstraintName("FK_Events_AspNetUsers_CreatedByUserId");
+                    .HasConstraintName("FK_Events_AspNetUsers_OwnerUserId");
             });
 
         modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>

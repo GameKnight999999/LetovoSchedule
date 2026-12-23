@@ -12,8 +12,11 @@ public static class Policies
     /// <summary>Только администратор (добавление/изменение расписания, все обращения).</summary>
     public const string AdminOnly = "AdminOnly";
 
-    /// <summary>Владелец ресурса или администратор.</summary>
+    /// <summary>Владелец ресурса или администратор (например, свои и чужие обращения).</summary>
     public const string OwnerOrAdmin = "OwnerOrAdmin";
+
+    /// <summary>Строго владелец ресурса, без обхода для администратора (личные события).</summary>
+    public const string OwnerOnly = "OwnerOnly";
 }
 
 /// <summary>
@@ -56,4 +59,28 @@ public sealed class OwnerOrAdminHandler : AuthorizationHandler<OwnerOrAdminRequi
 public interface IOwnedResource
 {
     string? OwnerUserId { get; }
+}
+
+/// <summary>
+/// Требование политики OwnerOnly: ресурс должен принадлежать текущему пользователю.
+/// Администратор не получает доступа к чужим личным событиям.
+/// </summary>
+public sealed class OwnerOnlyRequirement : IAuthorizationRequirement;
+
+public sealed class OwnerOnlyHandler : AuthorizationHandler<OwnerOnlyRequirement, IOwnedResource>
+{
+    protected override Task HandleRequirementAsync(
+        AuthorizationHandlerContext context,
+        OwnerOnlyRequirement requirement,
+        IOwnedResource resource)
+    {
+        var userId = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!string.IsNullOrEmpty(userId) &&
+            string.Equals(resource.OwnerUserId, userId, StringComparison.Ordinal))
+        {
+            context.Succeed(requirement);
+        }
+
+        return Task.CompletedTask;
+    }
 }
