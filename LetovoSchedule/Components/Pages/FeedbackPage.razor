@@ -1,9 +1,12 @@
 @page "/feedback"
 
-@using Microsoft.EntityFrameworkCore
-@using LetovoSchedule.Data
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Components.Authorization
+@using LetovoSchedule.Models
+@using LetovoSchedule.Services
 
-@inject IDbContextFactory<ApplicationDbContext> DbFactory
+@inject IFeedbackService FeedbackService
+@inject AuthenticationStateProvider AuthStateProvider
 
 <PageTitle>Обратная связь</PageTitle>
 
@@ -15,6 +18,11 @@
     <div class="alert alert-success" role="alert">
         Спасибо! Ваше сообщение отправлено.
     </div>
+}
+
+@if (error is not null)
+{
+    <div class="alert alert-danger" role="alert">@error</div>
 }
 
 <EditForm Model="Input" OnValidSubmit="SendAsync" FormName="feedback" @key="formKey">
@@ -38,22 +46,103 @@
     <button type="submit" class="btn btn-primary">Отправить</button>
 </EditForm>
 
+@if (isAuthenticated)
+{
+    <hr class="my-4" />
+    <h2 class="h4">Мои обращения</h2>
+    @if (myFeedback is null)
+    {
+        <p><em>Загрузка…</em></p>
+    }
+    else if (myFeedback.Count == 0)
+    {
+        <p class="text-muted">Вы ещё не отправляли обращений.</p>
+    }
+    else
+    {
+        <table class="table table-sm align-middle">
+            <thead>
+                <tr>
+                    <th scope="col" style="width: 12rem;">Дата</th>
+                    <th scope="col">Сообщение</th>
+                    <th scope="col" style="width: 6rem;"></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in myFeedback)
+                {
+                    <tr>
+                        <td class="text-nowrap">@item.CreatedAt.ToString("dd.MM.yyyy HH:mm")</td>
+                        <td>@item.Message</td>
+                        <td>
+                            <button type="button" class="btn btn-sm btn-outline-danger"
+                                    @onclick="() => DeleteAsync(item.Id)">Удалить</button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+}
+
 @code {
     [SupplyParameterFromForm]
-    private Feedback Input { get; set; } = new();
+    private FeedbackFormModel Input { get; set; } = new();
 
     private bool sent;
     private int formKey;
+    private string? error;
+    private bool isAuthenticated;
+    private IReadOnlyList<LetovoSchedule.Data.Feedback>? myFeedback;
+    private string? userId;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var state = await AuthStateProvider.GetAuthenticationStateAsync();
+        isAuthenticated = state.User.Identity?.IsAuthenticated == true;
+        userId = state.User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (isAuthenticated)
+        {
+            await LoadFeedbackAsync();
+        }
+    }
 
     private async Task SendAsync()
     {
-        await using var db = await DbFactory.CreateDbContextAsync();
-        Input.CreatedAt = DateTime.Now;
-        db.Feedbacks.Add(Input);
-        await db.SaveChangesAsync();
+        error = null;
+        var result = await FeedbackService.CreateAsync(Input.Message, Input.Contact, userId);
+        if (!result.Succeeded)
+        {
+            error = result.Error;
+            return;
+        }
 
-        Input = new Feedback();
+        Input = new FeedbackFormModel();
         formKey++;
         sent = true;
+        if (isAuthenticated)
+        {
+            await LoadFeedbackAsync();
+        }
+    }
+
+    private async Task LoadFeedbackAsync()
+    {
+        var user = (await AuthStateProvider.GetAuthenticationStateAsync()).User;
+        myFeedback = await FeedbackService.GetForUserAsync(user);
+    }
+
+    private async Task DeleteAsync(int id)
+    {
+        error = null;
+        var user = (await AuthStateProvider.GetAuthenticationStateAsync()).User;
+        var result = await FeedbackService.DeleteAsync(id, user);
+        if (!result.Succeeded)
+        {
+            error = result.Error;
+            return;
+        }
+
+        await LoadFeedbackAsync();
     }
 }

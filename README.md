@@ -65,3 +65,38 @@ Blazor Web App (.NET 11, Interactive Server) + PostgreSQL + EF Core.
 dotnet tool restore
 dotnet tool run dotnet-ef migrations add <Name> --project LetovoSchedule --output-dir Data/Migrations
 ```
+
+### Что добавлено (уровень 7)
+
+- **Сервисный слой и формы** (`LetovoSchedule/Services/`, `LetovoSchedule/Models/`):
+  `IEventService`/`EventService`, `IFeedbackService`/`FeedbackService` — вся бизнес-логика
+  и проверки прав через `IAuthorizationService` (политики в `LetovoSchedule/Authorization/Policies.cs`),
+  страницы `.razor` не работают с `DbContext` напрямую. Отдельные модели форм
+  `EventFormModel` и `FeedbackFormModel`.
+- **Модель данных**: сущность `EventRegistration` (запись на мероприятие), FK, CHECK- и
+  UNIQUE-ограничения, индексы, оптимистическая блокировка через `xmin` (`Version`).
+  Миграция `UpgradeLevel7`. Обоснование индексов и планы `EXPLAIN ANALYZE` — в
+  `docs/explain-analyze.md`.
+- **Функции MVP**: живой поиск и фильтр «Все / Предстоящие / Прошедшие» на главной,
+  запись/отмена записи на мероприятие, редактирование мероприятия (`/events/{id}/edit`),
+  «Мои обращения» и удаление своих сообщений, Minimal API (`/api/events`, `/api/feedback`)
+  поверх сервисов.
+- **Тесты** (`LetovoSchedule.Tests/`): unit-тесты валидации/политик (`Unit/`, 18 тестов,
+  проходят без БД и Docker) и интеграционные тесты на Testcontainers PostgreSQL
+  (`Integration/`: сервисы с реальной БД, гонки, ограничения БД, HTTP-слой через
+  `WebApplicationFactory`). Запуск:
+  ```bash
+  dotnet test LetovoSchedule.Tests/LetovoSchedule.Tests.csproj
+  ```
+  Для интеграционных тестов нужен запущенный Docker (образ `postgres:16-alpine`).
+- **Docker**: `Dockerfile`, `docker-compose.yml` (приложение + PostgreSQL с healthcheck),
+  `.env.example` — `docker compose up --build`, сайт на http://localhost:5102.
+- **CI**: `.github/workflows/ci.yml` — restore, build и тесты на каждый push/PR.
+- **Безопасность**: роли `Admin`/`User`, политики `AdminOnly` и `OwnerOrAdmin`
+  (владение ресурсом в сервисах — защита от IDOR), проверка прав до запросов в БД,
+  пароль БД/админа переопределяется переменными окружения (`POSTGRES_PASSWORD`,
+  `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`, `ConnectionStrings__DefaultConnection`,
+  `SeedAdmin__Email`, `SeedAdmin__Password`).
+
+> Примечание: реальные интервью, опросы и тестирование MVP на пользователях нужно
+> оформить отдельно (README, раздел с доказательствами); код и тесты к этому готовы.

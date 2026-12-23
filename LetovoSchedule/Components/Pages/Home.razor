@@ -1,14 +1,42 @@
 ﻿@page "/"
 
-@using Microsoft.EntityFrameworkCore
-@using LetovoSchedule.Data
+@using System.Security.Claims
+@using LetovoSchedule.Services
+@using Microsoft.AspNetCore.Components.Authorization
 
-@inject IDbContextFactory<ApplicationDbContext> DbFactory
+@inject IEventService EventService
+@inject AuthenticationStateProvider AuthStateProvider
 
 <PageTitle>Расписание мероприятий</PageTitle>
 
 <h1>Расписание мероприятий</h1>
 <p class="text-muted">Все общешкольные события учебного года.</p>
+
+<div class="row g-2 mb-3 align-items-center">
+    <div class="col-md-6">
+        <input type="search"
+               class="form-control"
+               placeholder="Поиск по названию или описанию…"
+               aria-label="Поиск мероприятий"
+               value="@search"
+               @oninput="OnSearchInput" />
+    </div>
+    <div class="col-md-6">
+        <div class="btn-group" role="group" aria-label="Фильтр по времени">
+            <button type="button" class="btn @(timeFilter == EventTimeFilter.All ? "btn-primary" : "btn-outline-primary")"
+                    @onclick="() => SetTimeFilter(EventTimeFilter.All)">Все</button>
+            <button type="button" class="btn @(timeFilter == EventTimeFilter.Upcoming ? "btn-primary" : "btn-outline-primary")"
+                    @onclick="() => SetTimeFilter(EventTimeFilter.Upcoming)">Предстоящие</button>
+            <button type="button" class="btn @(timeFilter == EventTimeFilter.Past ? "btn-primary" : "btn-outline-primary")"
+                    @onclick="() => SetTimeFilter(EventTimeFilter.Past)">Прошедшие</button>
+        </div>
+    </div>
+</div>
+
+@if (error is not null)
+{
+    <div class="alert alert-danger" role="alert">@error</div>
+}
 
 @if (events is null)
 {
@@ -16,7 +44,7 @@
 }
 else if (events.Count == 0)
 {
-    <p>Пока нет ни одного мероприятия.</p>
+    <p>Ничего не найдено.</p>
 }
 else
 {
@@ -27,15 +55,37 @@ else
                     <th scope="col" style="width: 12rem;">Дата и время</th>
                     <th scope="col" style="width: 16rem;">Название</th>
                     <th scope="col">Описание</th>
+                    <th scope="col" style="width: 10rem;">Записались</th>
+                    <th scope="col" style="width: 12rem;"></th>
                 </tr>
             </thead>
             <tbody>
                 @foreach (var item in events)
                 {
                     <tr>
-                        <td class="text-nowrap">@item.StartsAt.ToString("dd.MM.yyyy HH:mm")</td>
-                        <td>@item.Title</td>
-                        <td>@item.Description</td>
+                        <td class="text-nowrap">@item.Event.StartsAt.ToString("dd.MM.yyyy HH:mm")</td>
+                        <td>@item.Event.Title</td>
+                        <td>@item.Event.Description</td>
+                        <td>@item.RegistrationsCount</td>
+                        <td class="text-nowrap">
+                            @if (isAuthenticated)
+                            {
+                                @if (item.IsRegistered)
+                                {
+                                    <button type="button" class="btn btn-sm btn-outline-secondary"
+                                            @onclick="() => UnregisterAsync(item.Event.Id)">Отменить</button>
+                                }
+                                else
+                                {
+                                    <button type="button" class="btn btn-sm btn-outline-primary"
+                                            @onclick="() => RegisterAsync(item.Event.Id)">Записаться</button>
+                                }
+                            }
+                            @if (isAdmin)
+                            {
+                                <a class="btn btn-sm btn-outline-secondary ms-1" href="@($"events/{item.Event.Id}/edit")">Изменить</a>
+                            }
+                        </td>
                     </tr>
                 }
             </tbody>
@@ -44,11 +94,95 @@ else
 }
 
 @code {
-    private List<ScheduleEvent>? events;
+    private List<EventWithCount>? events;
+    private string search = string.Empty;
+    private EventTimeFilter timeFilter = EventTimeFilter.All;
+    private string? error;
+    private bool isAuthenticated;
+    private bool isAdmin;
+    private string? userId;
+    private CancellationTokenSource? searchCts;
 
     protected override async Task OnInitializedAsync()
     {
-        await using var db = await DbFactory.CreateDbContextAsync();
-        events = await db.Events.AsNoTracking().OrderBy(e => e.StartsAt).ToListAsync();
+        var state = await AuthStateProvider.GetAuthenticationStateAsync();
+        isAuthenticated = state.User.Identity?.IsAuthenticated == true;
+        isAdmin = state.User.IsInRole("Admin");
+        userId = state.User.FindFirstValue(ClaimTypes.NameIdentifier);
+        await LoadAsync();
+    }
+
+    private async Task OnSearchInput(ChangeEventArgs e)
+    {
+        search = e.Value?.ToString() ?? string.Empty;
+        // Живой поиск с небольшой задержкой, чтобы не делать запрос на каждый символ.
+        searchCts?.Cancel();
+        searchCts?.Dispose();
+        searchCts = new CancellationTokenSource();
+        var token = searchCts.Token;
+        try
+        {
+            await Task.Delay(250, token);
+            await LoadAsync();
+        }
+        catch (TaskCanceledException)
+        {
+        }
+    }
+
+    private async Task SetTimeFilter(EventTimeFilter filter)
+    {
+        timeFilter = filter;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        error = null;
+        try
+        {
+            events = (await EventService.GetEventsAsync(new EventFilter(search, timeFilter), userId))
+                .ToList();
+        }
+        catch (Exception)
+        {
+            error = "Не удалось загрузить расписание. Попробуйте обновить страницу.";
+            events = [];
+        }
+    }
+
+    private async Task RegisterAsync(int eventId)
+    {
+        var result = await EventService.RegisterAsync(eventId, await GetUserAsync());
+        if (!result.Succeeded)
+        {
+            error = result.Error;
+        }
+        else
+        {
+            await LoadAsync();
+        }
+    }
+
+    private async Task UnregisterAsync(int eventId)
+    {
+        var result = await EventService.UnregisterAsync(eventId, await GetUserAsync());
+        if (!result.Succeeded)
+        {
+            error = result.Error;
+        }
+        else
+        {
+            await LoadAsync();
+        }
+    }
+
+    private async Task<ClaimsPrincipal> GetUserAsync() =>
+        (await AuthStateProvider.GetAuthenticationStateAsync()).User;
+
+    public void Dispose()
+    {
+        searchCts?.Cancel();
+        searchCts?.Dispose();
     }
 }

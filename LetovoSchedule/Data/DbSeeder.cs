@@ -4,11 +4,12 @@ using Microsoft.EntityFrameworkCore;
 namespace LetovoSchedule.Data;
 
 /// <summary>
-/// Применяет миграции, создаёт роли и начальные данные.
+/// Применяет миграции, создаёт роли и начальные данные (DbSeeder).
 /// </summary>
-public static class DbInitializer
+public static class DbSeeder
 {
     public const string AdminRole = "Admin";
+    public const string UserRole = "User";
 
     private const string DefaultAdminEmail = "admin@letovoschedule.local";
     private const string DefaultAdminPassword = "Admin123!";
@@ -17,16 +18,19 @@ public static class DbInitializer
     {
         using var scope = services.CreateScope();
         var provider = scope.ServiceProvider;
-        var logger = provider.GetRequiredService<ILoggerFactory>().CreateLogger(nameof(DbInitializer));
+        var logger = provider.GetRequiredService<ILoggerFactory>().CreateLogger(nameof(DbSeeder));
         var config = provider.GetRequiredService<IConfiguration>();
 
         var db = provider.GetRequiredService<ApplicationDbContext>();
         await db.Database.MigrateAsync();
 
         var roleManager = provider.GetRequiredService<RoleManager<IdentityRole>>();
-        if (!await roleManager.RoleExistsAsync(AdminRole))
+        foreach (var role in new[] { AdminRole, UserRole })
         {
-            await roleManager.CreateAsync(new IdentityRole(AdminRole));
+            if (!await roleManager.RoleExistsAsync(role))
+            {
+                await roleManager.CreateAsync(new IdentityRole(role));
+            }
         }
 
         var adminEmail = config["SeedAdmin:Email"] ?? DefaultAdminEmail;
@@ -55,6 +59,7 @@ public static class DbInitializer
             logger.LogInformation("Создан администратор {Email} с ролью {Role}", adminEmail, AdminRole);
         }
 
+        var adminId = await userManager.GetUserIdAsync(admin);
         if (!await db.Events.AnyAsync())
         {
             db.Events.AddRange(
@@ -62,19 +67,22 @@ public static class DbInitializer
                 {
                     StartsAt = new DateTime(2026, 12, 20, 10, 0, 0),
                     Title = "Открытый день",
-                    Description = "День открытых дверей для родителей и будущих учеников школы Летово. Экскурсии по кампусу и встречи с преподавателями."
+                    Description = "День открытых дверей для родителей и будущих учеников школы Летово. Экскурсии по кампусу и встречи с преподавателями.",
+                    CreatedByUserId = adminId
                 },
                 new ScheduleEvent
                 {
                     StartsAt = new DateTime(2026, 12, 25, 18, 0, 0),
                     Title = "Новогодний концерт",
-                    Description = "Праздничный концерт с участием учеников и учителей. Начало в 18:00 в актовом зале."
+                    Description = "Праздничный концерт с участием учеников и учителей. Начало в 18:00 в актовом зале.",
+                    CreatedByUserId = adminId
                 },
                 new ScheduleEvent
                 {
                     StartsAt = new DateTime(2027, 1, 15, 15, 30, 0),
                     Title = "Научная конференция",
-                    Description = "Ежегодная научная конференция ученических проектов. Защита исследований в секциях."
+                    Description = "Ежегодная научная конференция ученических проектов. Защита исследований в секциях.",
+                    CreatedByUserId = adminId
                 });
 
             await db.SaveChangesAsync();

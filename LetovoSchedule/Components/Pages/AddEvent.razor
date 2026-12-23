@@ -1,17 +1,26 @@
 @page "/events/add"
 
+@using System.Security.Claims
 @using Microsoft.AspNetCore.Authorization
-@using Microsoft.EntityFrameworkCore
-@using LetovoSchedule.Data
+@using Microsoft.AspNetCore.Components.Authorization
+@using LetovoSchedule.Authorization
+@using LetovoSchedule.Models
+@using LetovoSchedule.Services
 
-@attribute [Authorize(Roles = "Admin")]
+@attribute [Authorize(Policy = Policies.AdminOnly)]
 
-@inject IDbContextFactory<ApplicationDbContext> DbFactory
+@inject IEventService EventService
+@inject AuthenticationStateProvider AuthStateProvider
 @inject NavigationManager NavigationManager
 
 <PageTitle>Добавление мероприятия</PageTitle>
 
 <h1>Добавление мероприятия</h1>
+
+@if (error is not null)
+{
+    <div class="alert alert-danger" role="alert">@error</div>
+}
 
 <div class="row">
     <div class="col-lg-7">
@@ -47,7 +56,9 @@
 
 @code {
     [SupplyParameterFromForm]
-    private ScheduleEvent Input { get; set; } = new();
+    private EventFormModel Input { get; set; } = new();
+
+    private string? error;
 
     protected override void OnInitialized()
     {
@@ -60,9 +71,15 @@
 
     private async Task SaveAsync()
     {
-        await using var db = await DbFactory.CreateDbContextAsync();
-        db.Events.Add(Input);
-        await db.SaveChangesAsync();
+        error = null;
+        var user = (await AuthStateProvider.GetAuthenticationStateAsync()).User;
+        var result = await EventService.CreateEventAsync(Input.Title, Input.StartsAt, Input.Description, user);
+        if (!result.Succeeded)
+        {
+            error = result.Error;
+            return;
+        }
+
         NavigationManager.NavigateTo("/");
     }
 }

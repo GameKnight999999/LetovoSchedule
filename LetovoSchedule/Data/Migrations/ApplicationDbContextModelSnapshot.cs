@@ -17,7 +17,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261217113900_Test2";
+    public override string LastMigrationId => "20261223121618_UpgradeLevel7";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -93,6 +93,37 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("AspNetUsers");
             });
 
+        modelBuilder.Entity("LetovoSchedule.Data.EventRegistration", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<int>("EventId")
+                    .HasColumnType("integer");
+
+                b.Property<DateTime>("RegisteredAt")
+                    .HasColumnType("timestamp without time zone");
+
+                b.Property<string>("UserId")
+                    .IsRequired()
+                    .HasMaxLength(450)
+                    .HasColumnType("character varying(450)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("UserId")
+                    .HasDatabaseName("IX_EventRegistrations_UserId");
+
+                b.HasIndex("EventId", "UserId")
+                    .IsUnique()
+                    .HasDatabaseName("UX_EventRegistrations_Event_User");
+
+                b.ToTable("EventRegistrations");
+            });
+
         modelBuilder.Entity("LetovoSchedule.Data.Feedback", b =>
             {
                 var id = b.Property<int>("Id")
@@ -100,6 +131,10 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer");
 
                 NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("AuthorUserId")
+                    .HasMaxLength(450)
+                    .HasColumnType("character varying(450)");
 
                 b.Property<string>("Contact")
                     .HasMaxLength(200)
@@ -115,7 +150,16 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id");
 
-                b.ToTable("Feedbacks");
+                b.HasIndex("AuthorUserId")
+                    .HasDatabaseName("IX_Feedbacks_AuthorUserId");
+
+                b.HasIndex("CreatedAt")
+                    .HasDatabaseName("IX_Feedbacks_CreatedAt");
+
+                b.ToTable("Feedbacks", t =>
+                    {
+                        t.HasCheckConstraint("CK_Feedbacks_Message_NotEmpty", "length(btrim(\"Message\")) > 0");
+                    });
             });
 
         modelBuilder.Entity("LetovoSchedule.Data.ScheduleEvent", b =>
@@ -126,9 +170,15 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
 
+                b.Property<string>("CreatedByUserId")
+                    .IsRequired()
+                    .HasMaxLength(450)
+                    .HasColumnType("character varying(450)");
+
                 b.Property<string>("Description")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasMaxLength(4000)
+                    .HasColumnType("character varying(4000)");
 
                 b.Property<DateTime>("StartsAt")
                     .HasColumnType("timestamp without time zone");
@@ -138,9 +188,32 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(200)
                     .HasColumnType("character varying(200)");
 
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
                 b.HasKey("Id");
 
-                b.ToTable("Events");
+                b.HasIndex("CreatedByUserId")
+                    .HasDatabaseName("IX_Events_CreatedByUserId");
+
+                b.HasIndex("StartsAt")
+                    .HasDatabaseName("IX_Events_StartsAt");
+
+                b.HasIndex("Title", "StartsAt")
+                    .IsUnique()
+                    .HasDatabaseName("UX_Events_Title_StartsAt");
+
+                b.ToTable("Events", t =>
+                    {
+                        t.HasCheckConstraint("CK_Events_Description_NotEmpty", "length(btrim(\"Description\")) > 0");
+
+                        t.HasCheckConstraint("CK_Events_Title_Length", "char_length(\"Title\") <= 200");
+
+                        t.HasCheckConstraint("CK_Events_Title_NotEmpty", "length(btrim(\"Title\")) > 0");
+                    });
             });
 
         modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole", b =>
@@ -328,6 +401,37 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("UserId", "LoginProvider", "Name");
 
                 b.ToTable("AspNetUserTokens");
+            });
+
+        modelBuilder.Entity("LetovoSchedule.Data.EventRegistration", b =>
+            {
+                b.HasOne("LetovoSchedule.Data.ScheduleEvent", "Event")
+                    .WithMany()
+                    .HasForeignKey("EventId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("FK_EventRegistrations_Events_EventId");
+
+                b.HasOne("LetovoSchedule.Data.ApplicationUser", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("FK_EventRegistrations_AspNetUsers_UserId");
+
+                b.Navigation("Event");
+
+                b.Navigation("User");
+            });
+
+        modelBuilder.Entity("LetovoSchedule.Data.ScheduleEvent", b =>
+            {
+                b.HasOne("LetovoSchedule.Data.ApplicationUser", null)
+                    .WithMany()
+                    .HasForeignKey("CreatedByUserId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("FK_Events_AspNetUsers_CreatedByUserId");
             });
 
         modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>

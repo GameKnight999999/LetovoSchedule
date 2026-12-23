@@ -1,10 +1,14 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using LetovoSchedule.Authorization;
 using LetovoSchedule.Components;
 using LetovoSchedule.Components.Account;
 using LetovoSchedule.Data;
+using LetovoSchedule.Endpoints;
+using LetovoSchedule.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -46,6 +50,14 @@ builder.Services.AddAuthentication(options =>
     })
     .AddIdentityCookies();
 
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy(Policies.AdminOnly, policy => policy.RequireRole(DbSeeder.AdminRole));
+    options.AddPolicy(Policies.OwnerOrAdmin, policy =>
+        policy.AddRequirements(new OwnerOrAdminRequirement()));
+});
+builder.Services.AddSingleton<IAuthorizationHandler, OwnerOrAdminHandler>();
+
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
     ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
 builder.Services.AddDbContextFactory<ApplicationDbContext>(options =>
@@ -64,10 +76,14 @@ builder.Services.AddIdentityCore<ApplicationUser>(options =>
 
 builder.Services.AddSingleton<IEmailSender<ApplicationUser>, IdentityNoOpEmailSender>();
 
+// Сервисы бизнес-логики (подключаются через DI).
+builder.Services.AddScoped<IEventService, EventService>();
+builder.Services.AddScoped<IFeedbackService, FeedbackService>();
+
 var app = builder.Build();
 
 // Применяем миграции и создаём начальные данные.
-await DbInitializer.InitializeAsync(app.Services);
+await DbSeeder.InitializeAsync(app.Services);
 
 // Configure the HTTP request pipeline.
 // UseForwardedHeaders должен выполняться до аутентификации, иначе редирект
@@ -89,7 +105,13 @@ app.MapStaticAssets();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 
+// Minimal API поверх сервисов.
+app.MapScheduleApi();
+
 // Add additional endpoints required by the Identity /Account Razor components.
 app.MapAdditionalIdentityEndpoints();
 
 app.Run();
+
+/// <summary>Точка входа для интеграционных тестов (WebApplicationFactory).</summary>
+public partial class Program;

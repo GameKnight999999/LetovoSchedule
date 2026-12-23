@@ -1,0 +1,125 @@
+@page "/events/{Id:int}/edit"
+
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
+@using LetovoSchedule.Authorization
+@using LetovoSchedule.Models
+@using LetovoSchedule.Services
+
+@attribute [Authorize]
+
+@inject IEventService EventService
+@inject IAuthorizationService AuthorizationService
+@inject AuthenticationStateProvider AuthStateProvider
+@inject NavigationManager NavigationManager
+
+<PageTitle>Изменение мероприятия</PageTitle>
+
+<h1>Изменение мероприятия</h1>
+
+@if (error is not null)
+{
+    <div class="alert alert-danger" role="alert">@error</div>
+}
+
+@if (denied)
+{
+    <div class="alert alert-warning" role="alert">Недостаточно прав для изменения этого мероприятия.</div>
+    <a class="btn btn-secondary" href="/">Назад к расписанию</a>
+}
+else if (loading)
+{
+    <p><em>Загрузка…</em></p>
+}
+else
+{
+    <div class="row">
+        <div class="col-lg-7">
+            <EditForm Model="Input" OnValidSubmit="SaveAsync" FormName="edit-event">
+                <DataAnnotationsValidator />
+                <div role="alert" aria-atomic="true">
+                    <ValidationSummary class="text-danger" />
+                </div>
+
+                <div class="mb-3">
+                    <label for="startsAt" class="form-label">Дата и время</label>
+                    <InputDate Type="InputDateType.DateTimeLocal" @bind-Value="Input.StartsAt" id="startsAt" class="form-control" />
+                    <ValidationMessage For="() => Input.StartsAt" class="text-danger" />
+                </div>
+
+                <div class="mb-3">
+                    <label for="title" class="form-label">Название</label>
+                    <InputText @bind-Value="Input.Title" id="title" class="form-control" maxlength="200" />
+                    <ValidationMessage For="() => Input.Title" class="text-danger" />
+                </div>
+
+                <div class="mb-3">
+                    <label for="description" class="form-label">Описание</label>
+                    <InputTextArea @bind-Value="Input.Description" id="description" class="form-control" rows="5" />
+                    <ValidationMessage For="() => Input.Description" class="text-danger" />
+                </div>
+
+                <button type="submit" class="btn btn-primary">Сохранить</button>
+                <a class="btn btn-secondary ms-2" href="/">Отмена</a>
+            </EditForm>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    [SupplyParameterFromForm]
+    private EventFormModel Input { get; set; } = new();
+
+    private bool loading = true;
+    private bool denied;
+    private string? error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var user = (await AuthStateProvider.GetAuthenticationStateAsync()).User;
+        var found = await EventService.GetEventAsync(Id, user.FindFirstValue(ClaimTypes.NameIdentifier));
+        if (found is null)
+        {
+            denied = true;
+            loading = false;
+            return;
+        }
+
+        // Политика владельца: страница доступна автору записи или администратору.
+        var auth = await AuthorizationService.AuthorizeAsync(user, found.Event, Policies.OwnerOrAdmin);
+        if (!auth.Succeeded)
+        {
+            denied = true;
+            loading = false;
+            return;
+        }
+
+        if (Input.Title.Length == 0 && Input.StartsAt == default)
+        {
+            Input.Title = found.Event.Title;
+            Input.Description = found.Event.Description;
+            Input.StartsAt = found.Event.StartsAt;
+            Input.Version = found.Event.Version;
+        }
+
+        loading = false;
+    }
+
+    private async Task SaveAsync()
+    {
+        error = null;
+        var user = (await AuthStateProvider.GetAuthenticationStateAsync()).User;
+        var result = await EventService.UpdateEventAsync(Id, Input.Title, Input.StartsAt, Input.Description, Input.Version, user);
+        if (!result.Succeeded)
+        {
+            error = result.Error;
+            return;
+        }
+
+        NavigationManager.NavigateTo("/");
+    }
+}
