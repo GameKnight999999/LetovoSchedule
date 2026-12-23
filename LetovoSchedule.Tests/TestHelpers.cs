@@ -4,6 +4,8 @@ using LetovoSchedule.Data;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using Microsoft.AspNetCore.Identity;
 
 namespace LetovoSchedule.Tests;
 
@@ -40,6 +42,23 @@ internal static class TestHelpers
         services.AddSingleton<IAuthorizationHandler, OwnerOrAdminHandler>();
         services.AddSingleton<IAuthorizationHandler, OwnerOnlyHandler>();
         return services.BuildServiceProvider().GetRequiredService<IAuthorizationService>();
+    }
+
+    /// <summary>
+    /// Опции подключения к PostgreSQL для тестов. Identity-модель зависит от
+    /// IdentityOptions.Stores.SchemaVersion, поэтому передаём провайдер сервисов
+    /// с той же схемой v3, что и в Program.cs, — иначе тестовый контекст строит
+    /// модель v1 и EF ругается PendingModelChangesWarning.
+    /// </summary>
+    public static DbContextOptions<ApplicationDbContext> DbOptions(string connectionString)
+    {
+        var services = new ServiceCollection();
+        services.Configure<IdentityOptions>(o => o.Stores.SchemaVersion = IdentitySchemaVersions.Version3);
+        var provider = services.BuildServiceProvider();
+        return new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseNpgsql(connectionString)
+            .UseApplicationServiceProvider(provider)
+            .Options;
     }
 
     /// <summary>

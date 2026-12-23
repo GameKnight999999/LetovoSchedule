@@ -20,19 +20,29 @@ namespace LetovoSchedule.Tests.Integration;
 /// </summary>
 public sealed class WebAppFixture : IAsyncLifetime
 {
-    private readonly PostgreSqlContainer container = new PostgreSqlBuilder()
-        .WithImage("postgres:16-alpine")
-        .WithDatabase("letovoschedule_webtests")
-        .WithUsername("letovoschedule")
-        .WithPassword("letovoschedule")
-        .Build();
+    private PostgreSqlContainer? container;
 
     public WebApplicationFactory<Program> Factory { get; private set; } = default!;
 
     public async Task InitializeAsync()
     {
-        await container.StartAsync();
-        var connectionString = container.GetConnectionString();
+        string connectionString;
+        var external = Environment.GetEnvironmentVariable("LETOVO_TEST_POSTGRES_WEB");
+        if (!string.IsNullOrWhiteSpace(external))
+        {
+            connectionString = external;
+        }
+        else
+        {
+            container = new PostgreSqlBuilder()
+                .WithImage("postgres:16-alpine")
+                .WithDatabase("letovoschedule_webtests")
+                .WithUsername("letovoschedule")
+                .WithPassword("letovoschedule")
+                .Build();
+            await container.StartAsync();
+            connectionString = container.GetConnectionString();
+        }
         Factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
             builder.UseSetting("ConnectionStrings:DefaultConnection", connectionString);
@@ -48,7 +58,10 @@ public sealed class WebAppFixture : IAsyncLifetime
     public async Task DisposeAsync()
     {
         await Factory.DisposeAsync();
-        await container.DisposeAsync();
+        if (container is not null)
+        {
+            await container.DisposeAsync();
+        }
     }
 }
 
@@ -120,10 +133,12 @@ public class WebAppFactoryTests : IClassFixture<WebAppFixture>
             ["Input.Email"] = email,
             ["Input.Password"] = password,
             ["Input.RememberMe"] = "false",
+            ["_handler"] = "login",
             ["__RequestVerificationToken"] = token
         });
         var loginResponse = await client.PostAsync("/Account/Login", form);
-        Assert.True(loginResponse.IsSuccessStatusCode || loginResponse.StatusCode == HttpStatusCode.Redirect);
+        Assert.True(loginResponse.IsSuccessStatusCode || loginResponse.StatusCode == HttpStatusCode.Redirect,
+            $"Логин не удался: {(int)loginResponse.StatusCode} {loginResponse.StatusCode}");
 
         var payload = new { title = $"API-{Guid.NewGuid():N}", description = "Создано через API", startsAt = "2027-03-01T10:00:00" };
         var first = await client.PostAsJsonAsync("/api/events/", payload);

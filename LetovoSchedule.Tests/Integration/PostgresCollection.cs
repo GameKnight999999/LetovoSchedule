@@ -7,31 +7,46 @@ namespace LetovoSchedule.Tests.Integration;
 
 /// <summary>
 /// Один контейнер PostgreSQL на весь интеграционный прогон (Testcontainers).
+/// Если в окружении задана переменная LETOVO_TEST_POSTGRES (готовая строка подключения
+/// к пустой тестовой БД), контейнер не поднимается — тесты идут по этой строке.
+/// Это позволяет запускать интеграционные тесты там, где Docker-сети недоступны.
 /// </summary>
 public sealed class PostgresFixture : IAsyncLifetime
 {
-    private readonly PostgreSqlContainer container = new PostgreSqlBuilder()
-        .WithImage("postgres:16-alpine")
-        .WithDatabase("letovoschedule_tests")
-        .WithUsername("letovoschedule")
-        .WithPassword("letovoschedule")
-        .Build();
+    private PostgreSqlContainer? container;
 
     public string ConnectionString { get; private set; } = string.Empty;
 
     public async Task InitializeAsync()
     {
-        await container.StartAsync();
-        ConnectionString = container.GetConnectionString();
+        var external = Environment.GetEnvironmentVariable("LETOVO_TEST_POSTGRES");
+        if (!string.IsNullOrWhiteSpace(external))
+        {
+            ConnectionString = external;
+        }
+        else
+        {
+            container = new PostgreSqlBuilder()
+                .WithImage("postgres:16-alpine")
+                .WithDatabase("letovoschedule_tests")
+                .WithUsername("letovoschedule")
+                .WithPassword("letovoschedule")
+                .Build();
+            await container.StartAsync();
+            ConnectionString = container.GetConnectionString();
+        }
 
-        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseNpgsql(ConnectionString)
-            .Options;
-        await using var db = new ApplicationDbContext(options);
+        await using var db = new ApplicationDbContext(TestHelpers.DbOptions(ConnectionString));
         await db.Database.MigrateAsync();
     }
 
-    public async Task DisposeAsync() => await container.DisposeAsync();
+    public async Task DisposeAsync()
+    {
+        if (container is not null)
+        {
+            await container.DisposeAsync();
+        }
+    }
 
     public IDbContextFactory<ApplicationDbContext> CreateFactory() =>
         new TestDbContextFactory(ConnectionString);
@@ -40,10 +55,7 @@ public sealed class PostgresFixture : IAsyncLifetime
     {
         public ApplicationDbContext CreateDbContext()
         {
-            var options = new DbContextOptionsBuilder<ApplicationDbContext>()
-                .UseNpgsql(connectionString)
-                .Options;
-            return new ApplicationDbContext(options);
+            return new ApplicationDbContext(TestHelpers.DbOptions(connectionString));
         }
     }
 }

@@ -5,6 +5,7 @@ namespace LetovoSchedule.Data;
 
 public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options) : IdentityDbContext<ApplicationUser>(options)
 {
+
     public DbSet<ScheduleEvent> Events => Set<ScheduleEvent>();
     public DbSet<EventRegistration> EventRegistrations => Set<EventRegistration>();
     public DbSet<Feedback> Feedbacks => Set<Feedback>();
