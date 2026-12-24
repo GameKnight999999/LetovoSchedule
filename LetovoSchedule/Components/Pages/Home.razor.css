@@ -1,0 +1,192 @@
+.calendar-toolbar {
+    row-gap: 0.5rem;
+}
+
+.calendar-month-title {
+    font-weight: 600;
+}
+
+.calendar-grid {
+    border: 1px solid #d6d5d5;
+    border-radius: 8px;
+    overflow: hidden;
+    background: #fff;
+}
+
+.calendar-head,
+.calendar-week {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.calendar-head {
+    background: #f7f7f7;
+    border-bottom: 1px solid #d6d5d5;
+}
+
+.calendar-head-cell {
+    padding: 0.45rem 0.5rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #555;
+    text-align: center;
+    text-transform: uppercase;
+}
+
+.calendar-week {
+    border-bottom: 1px solid #e6e6e6;
+}
+
+.calendar-week:last-child {
+    border-bottom: none;
+}
+
+.calendar-cell {
+    min-height: 7.25rem;
+    padding: 0.3rem;
+    border-right: 1px solid #e6e6e6;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    transition: background-color 0.12s ease;
+}
+
+.calendar-cell:last-child {
+    border-right: none;
+}
+
+.calendar-cell:hover {
+    background-color: #f5f8fd;
+}
+
+.calendar-cell.other-month {
+    background-color: #fafafa;
+    color: #9a9a9a;
+}
+
+.calendar-cell.other-month .calendar-chip {
+    opacity: 0.55;
+}
+
+.calendar-cell.today {
+    background-color: #eef5ff;
+}
+
+.calendar-cell.selected {
+    background-color: #dce8fa;
+    box-shadow: inset 0 0 0 2px #1b6ec2;
+}
+
+.calendar-day-number {
+    display: flex;
+    justify-content: flex-end;
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.calendar-cell.today .calendar-day-number span {
+    background-color: #1b6ec2;
+    color: #fff;
+    border-radius: 50%;
+    width: 1.6rem;
+    height: 1.6rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.calendar-events {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    min-width: 0;
+}
+
+.calendar-chip {
+    display: flex;
+    align-items: baseline;
+    gap: 0.25rem;
+    padding: 0.1rem 0.3rem;
+    border-radius: 4px;
+    font-size: 0.78rem;
+    line-height: 1.2;
+    text-decoration: none;
+    overflow: hidden;
+}
+
+.calendar-chip:hover {
+    text-decoration: none;
+    filter: brightness(0.96);
+}
+
+.chip-school {
+    background-color: #dce8fa;
+    color: #12355f;
+}
+
+.chip-personal {
+    background-color: #e6dcf7;
+    color: #4a2b73;
+}
+
+.chip-time {
+    flex: 0 0 auto;
+    font-weight: 600;
+    font-size: 0.72rem;
+}
+
+.chip-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.calendar-more {
+    border: none;
+    background: none;
+    padding: 0 0.3rem;
+    font-size: 0.75rem;
+    color: #1b6ec2;
+    text-align: left;
+    cursor: pointer;
+}
+
+.calendar-more:hover {
+    text-decoration: underline;
+}
+
+.legend-dot {
+    display: inline-block;
+    width: 0.75rem;
+    height: 0.75rem;
+    border-radius: 3px;
+    margin-right: 0.3rem;
+    vertical-align: -0.1rem;
+}
+
+.legend-school {
+    background-color: #7aa7e0;
+}
+
+.legend-personal {
+    background-color: #a98ad6;
+}
+
+@media (max-width: 767.98px) {
+    .calendar-cell {
+        min-height: 5.5rem;
+        padding: 0.2rem;
+    }
+
+    .calendar-chip {
+        flex-direction: column;
+        gap: 0;
+        font-size: 0.7rem;
+    }
+
+    .calendar-head-cell {
+        padding: 0.3rem 0.15rem;
+        font-size: 0.7rem;
+    }
+}

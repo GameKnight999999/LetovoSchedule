@@ -40,6 +40,12 @@ public class EventServiceIntegrationTests(PostgresFixture fixture)
 
     private static string UniqueTitle(string prefix) => $"{prefix}-{Guid.NewGuid():N}";
 
+    // Даты для изменяемых тестовых сценариев тоже делаем уникальными, иначе
+    // при повторных прогонах на одной и той же тестовой БД срабатывает
+    // частичный уникальный индекс (Title, StartsAt) для школьных событий.
+    private static DateTime UniqueDate() =>
+        new DateTime(2030, 1, 1).AddMinutes(Random.Shared.Next(1, 3_000_000));
+
     [Fact]
     public async Task Create_ThenFilterAndSearch_FindsEvent()
     {
@@ -81,15 +87,15 @@ public class EventServiceIntegrationTests(PostgresFixture fixture)
     {
         await EnsureUsersAsync("admin");
         var service = CreateService();
-        var created = await service.CreateEventAsync(UniqueTitle("Версия"), new DateTime(2030, 7, 1, 10, 0, 0), "Описание", TestHelpers.Admin("admin"));
+        var created = await service.CreateEventAsync(UniqueTitle("Версия"), UniqueDate(), "Описание", TestHelpers.Admin("admin"));
         Assert.True(created.Succeeded);
 
         var initial = (await service.GetEventAsync(created.Value, "admin"))!;
-        var updated = await service.UpdateEventAsync(created.Value, "Новое название", initial.Event.StartsAt, "Новое описание", initial.Event.Version, TestHelpers.Admin("admin"));
+        var updated = await service.UpdateEventAsync(created.Value, UniqueTitle("Обновлено"), initial.Event.StartsAt, "Новое описание", initial.Event.Version, TestHelpers.Admin("admin"));
         Assert.True(updated.Succeeded, updated.Error);
 
         // Вторая попытка с той же (устаревшей) версией должна вернуть понятную ошибку.
-        var stale = await service.UpdateEventAsync(created.Value, "Ещё название", initial.Event.StartsAt, "Ещё описание", initial.Event.Version, TestHelpers.Admin("admin"));
+        var stale = await service.UpdateEventAsync(created.Value, UniqueTitle("Ещё"), initial.Event.StartsAt, "Ещё описание", initial.Event.Version, TestHelpers.Admin("admin"));
         Assert.False(stale.Succeeded);
         Assert.Contains("изменено", stale.Error);
     }
@@ -105,17 +111,17 @@ public class EventServiceIntegrationTests(PostgresFixture fixture)
         Assert.False(schoolAttempt.Succeeded);
 
         // Школьное событие создаёт администратор и никто, кроме администратора, не меняет.
-        var school = await service.CreateEventAsync(UniqueTitle("Школьное"), new DateTime(2030, 8, 1, 10, 0, 0), "Описание", TestHelpers.Admin("admin"));
+        var school = await service.CreateEventAsync(UniqueTitle("Школьное"), UniqueDate(), "Описание", TestHelpers.Admin("admin"));
         Assert.True(school.Succeeded);
         var schoolItem = (await service.GetEventAsync(school.Value, "owner"))!;
-        var byOwner = await service.UpdateEventAsync(school.Value, "Чужое", schoolItem.Event.StartsAt, "Описание", schoolItem.Event.Version, TestHelpers.User("owner"));
+        var byOwner = await service.UpdateEventAsync(school.Value, UniqueTitle("Чужое"), schoolItem.Event.StartsAt, "Описание", schoolItem.Event.Version, TestHelpers.User("owner"));
         Assert.False(byOwner.Succeeded);
         Assert.Contains("прав", byOwner.Error);
-        var byAdmin = await service.UpdateEventAsync(school.Value, "Школьное 2", schoolItem.Event.StartsAt, "Описание", schoolItem.Event.Version, TestHelpers.Admin("admin"));
+        var byAdmin = await service.UpdateEventAsync(school.Value, UniqueTitle("Школьное 2"), schoolItem.Event.StartsAt, "Описание", schoolItem.Event.Version, TestHelpers.Admin("admin"));
         Assert.True(byAdmin.Succeeded, byAdmin.Error);
 
         // Личное событие создаёт пользователь, его не видит и не меняет другой пользователь.
-        var personal = await service.CreatePersonalEventAsync(UniqueTitle("Личное"), new DateTime(2030, 8, 2, 10, 0, 0), "Описание", TestHelpers.User("owner"));
+        var personal = await service.CreatePersonalEventAsync(UniqueTitle("Личное"), UniqueDate(), "Описание", TestHelpers.User("owner"));
         Assert.True(personal.Succeeded);
 
         Assert.NotNull(await service.GetEventAsync(personal.Value, "owner"));
@@ -128,16 +134,16 @@ public class EventServiceIntegrationTests(PostgresFixture fixture)
         Assert.Contains(await service.GetEventsAsync(new EventFilter(), "owner"), e => e.Event.Id == personal.Value);
 
         var personalItem = (await service.GetEventAsync(personal.Value, "owner"))!;
-        var personalByStranger = await service.UpdateEventAsync(personal.Value, "Чужое", personalItem.Event.StartsAt, "Описание", personalItem.Event.Version, TestHelpers.User("stranger"));
+        var personalByStranger = await service.UpdateEventAsync(personal.Value, UniqueTitle("Чужое"), personalItem.Event.StartsAt, "Описание", personalItem.Event.Version, TestHelpers.User("stranger"));
         Assert.False(personalByStranger.Succeeded);
         Assert.Contains("прав", personalByStranger.Error);
 
-        var personalByOwner = await service.UpdateEventAsync(personal.Value, "Своё", personalItem.Event.StartsAt, "Описание", personalItem.Event.Version, TestHelpers.User("owner"));
+        var personalByOwner = await service.UpdateEventAsync(personal.Value, UniqueTitle("Своё"), personalItem.Event.StartsAt, "Описание", personalItem.Event.Version, TestHelpers.User("owner"));
         Assert.True(personalByOwner.Succeeded, personalByOwner.Error);
 
         // Даже администратор не видит и не меняет чужое личное событие.
         Assert.Null(await service.GetEventAsync(personal.Value, "admin"));
-        var personalByAdmin = await service.UpdateEventAsync(personal.Value, "Чужое", personalItem.Event.StartsAt, "Описание", personalItem.Event.Version, TestHelpers.Admin("admin"));
+        var personalByAdmin = await service.UpdateEventAsync(personal.Value, UniqueTitle("Чужое"), personalItem.Event.StartsAt, "Описание", personalItem.Event.Version, TestHelpers.Admin("admin"));
         Assert.False(personalByAdmin.Succeeded);
         Assert.Contains("прав", personalByAdmin.Error);
         Assert.False((await service.DeleteEventAsync(personal.Value, TestHelpers.Admin("admin"))).Succeeded);

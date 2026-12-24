@@ -42,13 +42,18 @@ public class HomePageTests : BunitContext
             Task.FromResult(ServiceResult.Ok());
     }
 
+    // Календарь по умолчанию показывает текущий месяц, поэтому тестовые события
+    // нужно ставить на даты текущего месяца, иначе их не будет видно в сетке.
+    private static readonly DateTime CurrentMonthDate =
+        new(DateTime.Today.Year, DateTime.Today.Month, Math.Min(10, DateTime.DaysInMonth(DateTime.Today.Year, DateTime.Today.Month)), 12, 0, 0);
+
     private static EventWithCount Item(int id, string title, string markdown, EventScope scope = EventScope.School) =>
         new(new ScheduleEvent
         {
             Id = id,
             Title = title,
             Description = markdown,
-            StartsAt = new DateTime(2027, 1, 10, 12, 0, 0),
+            StartsAt = CurrentMonthDate,
             Scope = scope,
             OwnerUserId = "admin"
         }, 2, false);
@@ -73,6 +78,11 @@ public class HomePageTests : BunitContext
         RegisterServices([Item(1, "Концерт", "**Важно**: начало в 18:00")]);
 
         var cut = Render<Home>();
+
+        // По умолчанию открыт календарь (сетка месяца); для проверки описания
+        // переключаемся на список, где показывается текстовый предпросмотр.
+        cut.WaitForAssertion(() => Assert.Contains("Календарь", cut.Markup));
+        cut.FindAll("button").First(b => b.TextContent.Contains("Список")).Click();
 
         cut.WaitForAssertion(() =>
         {
@@ -108,13 +118,16 @@ public class HomePageTests : BunitContext
             Id = 5,
             Title = "Моя подготовка",
             Description = "## План\n\n- пункт",
-            StartsAt = new DateTime(2027, 2, 1, 10, 0, 0),
+            StartsAt = CurrentMonthDate.AddDays(1),
             Scope = EventScope.Personal,
             OwnerUserId = "u1"
         }, 0, false);
         RegisterServices([personal], user);
 
         var cut = Render<Home>();
+
+        cut.WaitForAssertion(() => Assert.Contains("Календарь", cut.Markup));
+        cut.FindAll("button").First(b => b.TextContent.Contains("Список")).Click();
 
         cut.WaitForAssertion(() =>
         {

@@ -23,9 +23,9 @@ public static class ScheduleApi
     {
         var api = app.MapGroup("/api/events");
 
-        api.MapGet("/", async (string? search, string? time, string? scope, IEventService events, IMarkdownRenderer markdown, ClaimsPrincipal user, CancellationToken ct) =>
+        api.MapGet("/", async (string? search, string? time, string? scope, DateTime? from, DateTime? to, IEventService events, IMarkdownRenderer markdown, ClaimsPrincipal user, CancellationToken ct) =>
         {
-            var filter = new EventFilter(search, ParseTime(time), ParseScope(scope));
+            var filter = new EventFilter(search, ParseTime(time), ParseScope(scope), from, to);
             var list = await events.GetEventsAsync(filter, user.FindFirstValue(ClaimTypes.NameIdentifier), ct);
             return Results.Ok(list.Select(x => ToDto(x, markdown)));
         });

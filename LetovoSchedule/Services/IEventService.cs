@@ -3,7 +3,12 @@ using LetovoSchedule.Data;
 
 namespace LetovoSchedule.Services;
 
-public sealed record EventFilter(string? Search = null, EventTimeFilter Time = EventTimeFilter.All, EventScopeFilter Scope = EventScopeFilter.All);
+public sealed record EventFilter(
+    string? Search = null,
+    EventTimeFilter Time = EventTimeFilter.All,
+    EventScopeFilter Scope = EventScopeFilter.All,
+    DateTime? From = null,
+    DateTime? To = null);
 
 public enum EventTimeFilter
 {

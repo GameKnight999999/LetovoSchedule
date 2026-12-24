@@ -1,12 +1,12 @@
-﻿@page "/Account/InvalidUser"
+@page "/Account/InvalidUser"
 
 @using Microsoft.AspNetCore.Identity
 @using LetovoSchedule.Data
 @inject UserManager<ApplicationUser> UserManager
 
-<PageTitle>Invalid user</PageTitle>
+<PageTitle>Ошибка пользователя</PageTitle>
 
-<h3>Invalid user</h3>
+<h3>Не удалось загрузить пользователя</h3>
 
 <StatusMessage Message="@message" />
 
@@ -18,6 +18,6 @@
 
     protected override void OnInitialized()
     {
-        message = $"Error: Unable to load user with ID '{UserManager.GetUserId(HttpContext.User)}'.";
+        message = "Ошибка: не удалось загрузить данные учётной записи.";
     }
 }
