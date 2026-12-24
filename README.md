@@ -306,14 +306,24 @@ dotnet test LetovoSchedule.Tests/LetovoSchedule.Tests.csproj --filter "FullyQual
   дубли, конфликт версий, права и IDOR, 8 одновременных записей, CHECK-ограничения)
   и HTTP-слой через `WebApplicationFactory` (главная, API, поиск, 401 без входа,
   создание через API под админом, редирект с `/events/add` для анонима).
-  В CI и на машине с Docker контейнер поднимается автоматически; если Docker-сети
-  недоступны, можно передать готовую тестовую БД через `LETOVO_TEST_POSTGRES` и
-  `LETOVO_TEST_POSTGRES_WEB`.
+  В CI и на машине с Docker контейнер поднимается автоматически. Если Docker-сети
+  недоступны, фикстуры автоматически используют локальный PostgreSQL
+  (`localhost:5432`, пользователь/пароль `letovoschedule`, базы
+  `letovoschedule_tests` и `letovoschedule_webtests`; хост/порт можно задать через
+  `LETOVO_LOCAL_POSTGRES_HOST` / `LETOVO_LOCAL_POSTGRES_PORT`), а при наличии
+  готовых БД — строки `LETOVO_TEST_POSTGRES` и `LETOVO_TEST_POSTGRES_WEB`.
+
+Полный прогон без переменных окружения:
+
+```bash
+dotnet test LetovoSchedule.Tests/LetovoSchedule.Tests.csproj
+```
 
 **Результат прогона в этом окружении:** `Passed: 39, Failed: 0` (27 unit/bUnit +
-12 интеграционных: сервисы на PostgreSQL 16 в контейнере `postgres:16-alpine` и
-HTTP-слой `WebApplicationFactory`; контейнер подключался по строке
-`LETOVO_TEST_POSTGRES*` из-за недоступности Docker-мостов в песочнице).
+12 интеграционных: сервисы на PostgreSQL и HTTP-слой `WebApplicationFactory`).
+В песочнице Docker-мосты недоступны, поэтому фикстуры автоматически переключились
+на локальный PostgreSQL (`127.0.0.1:5433` через `LETOVO_LOCAL_POSTGRES_PORT` или
+`LETOVO_TEST_POSTGRES*`).
 
 **E2E-прогон (Playwright, 35 проверок, скрипт [`e2e/e2e.js`](e2e/e2e.js), запуск
 `BASE_URL=http://localhost:5102 node e2e/e2e.js`):** все PASS — календарь по

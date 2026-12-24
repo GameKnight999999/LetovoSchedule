@@ -40,8 +40,11 @@ public sealed class WebAppFixture : IAsyncLifetime
                 .WithUsername("letovoschedule")
                 .WithPassword("letovoschedule")
                 .Build();
-            await container.StartAsync();
-            connectionString = container.GetConnectionString();
+            (connectionString, var started) = await PostgresFallback.StartAsync(container, "letovoschedule_webtests");
+            if (!started)
+            {
+                container = null;
+            }
         }
         Factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
@@ -57,7 +60,10 @@ public sealed class WebAppFixture : IAsyncLifetime
 
     public async Task DisposeAsync()
     {
-        await Factory.DisposeAsync();
+        if (Factory is not null)
+        {
+            await Factory.DisposeAsync();
+        }
         if (container is not null)
         {
             await container.DisposeAsync();
