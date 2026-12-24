@@ -3,12 +3,11 @@
 FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 
-# Сначала восстанавливаем зависимости (слой кэшируется, пока не изменились csproj).
-COPY LetovoSchedule/LetovoSchedule.csproj LetovoSchedule/
-RUN dotnet restore LetovoSchedule/LetovoSchedule.csproj
-
+# Копируем проект целиком: restore должен видеть .razor-файлы, иначе SDK не добавит
+# Microsoft.AspNetCore.App.Internal.Assets и в образ не попадут скрипты Blazor (_framework/blazor.web.js).
 COPY LetovoSchedule/ LetovoSchedule/
-RUN dotnet publish LetovoSchedule/LetovoSchedule.csproj -c Release -o /app/publish --no-restore
+RUN dotnet restore LetovoSchedule/LetovoSchedule.csproj \
+    && dotnet publish LetovoSchedule/LetovoSchedule.csproj -c Release -o /app/publish --no-restore
 
 FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS runtime
 WORKDIR /app
