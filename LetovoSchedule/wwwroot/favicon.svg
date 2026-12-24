@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="LetovoSchedule — календарь в стиле NERV/MAGI">
+  <defs>
+    <pattern id="hazard" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
+      <rect width="8" height="8" fill="#ff6a00"/>
+      <rect width="4" height="8" fill="#0b0d12"/>
+    </pattern>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#141922"/>
+      <stop offset="1" stop-color="#080a0e"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Терминальная панель со срезанными углами -->
+  <polygon points="8,2 56,2 62,8 62,56 56,62 8,62 2,56 2,8"
+           fill="url(#bg)" stroke="#ff6a00" stroke-width="2.5" stroke-linejoin="miter"/>
+
+  <!-- Предупреждающая полоса -->
+  <rect x="7" y="7.5" width="50" height="3" fill="url(#hazard)"/>
+
+  <!-- Скобы календаря -->
+  <rect x="20" y="11" width="4" height="11" fill="#ff922b"/>
+  <rect x="40" y="11" width="4" height="11" fill="#ff922b"/>
+
+  <!-- Тело календаря -->
+  <rect x="14" y="19" width="36" height="31" fill="#151a22" stroke="#ff6a00" stroke-width="2.5"/>
+  <rect x="14" y="27" width="36" height="3" fill="#ff6a00"/>
+
+  <!-- Сетка дней: три школьных события и «сегодня» -->
+  <rect x="19" y="34" width="9" height="5" fill="#ff6a00"/>
+  <rect x="31" y="34" width="9" height="5" fill="#ff6a00"/>
+  <rect x="43" y="34" width="4" height="5" fill="#ff922b"/>
+  <rect x="19" y="42" width="9" height="4" fill="#ff8a1f" opacity="0.55"/>
+  <rect x="31" y="42" width="9" height="4" fill="#ff8a1f" opacity="0.55"/>
+  <rect x="43" y="42" width="4" height="4" fill="#35f0a0"/>
+
+  <!-- Статусный индикатор MAGI -->
+  <rect x="44" y="12" width="4" height="4" fill="#35f0a0"/>
+</svg>
