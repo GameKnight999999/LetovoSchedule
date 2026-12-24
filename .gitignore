@@ -485,3 +485,7 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Excel-таблицы календаря (пример и сгенерированные тестовые данные) — не храним в git
+*.xlsx
+*.xls
