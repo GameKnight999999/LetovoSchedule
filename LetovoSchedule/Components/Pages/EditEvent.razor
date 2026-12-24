@@ -122,6 +122,6 @@ else
             return;
         }
 
-        NavigationManager.NavigateTo("/");
+        NavigationManager.NavigateTo($"/?date={Input.StartsAt:yyyy-MM-dd}");
     }
 }

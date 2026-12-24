@@ -1,4 +1,4 @@
-﻿@page "/Account/Manage"
+@page "/Account/Manage"
 
 @using System.ComponentModel.DataAnnotations
 @using Microsoft.AspNetCore.Identity
@@ -8,9 +8,9 @@
 @inject SignInManager<ApplicationUser> SignInManager
 @inject IdentityRedirectManager RedirectManager
 
-<PageTitle>Profile</PageTitle>
+<PageTitle>Профиль</PageTitle>
 
-<h3>Profile</h3>
+<h3>Профиль</h3>
 <StatusMessage Message="@message" />
 
 <div class="row">
@@ -21,15 +21,15 @@
                 <ValidationSummary class="text-danger" />
             </div>
             <div class="form-floating mb-3">
-                <input type="text" value="@username" id="username" class="form-control" placeholder="Choose your username." disabled />
-                <label for="username" class="form-label">Username</label>
+                <input type="text" value="@username" id="username" class="form-control" placeholder="Ваш логин" disabled />
+                <label for="username" class="form-label">Логин</label>
             </div>
             <div class="form-floating mb-3">
-                <InputText @bind-Value="Input.PhoneNumber" id="Input.PhoneNumber" class="form-control" placeholder="Enter your phone number" />
-                <label for="Input.PhoneNumber" class="form-label">Phone number</label>
+                <InputText @bind-Value="Input.PhoneNumber" id="Input.PhoneNumber" class="form-control" placeholder="Введите номер телефона" />
+                <label for="Input.PhoneNumber" class="form-label">Номер телефона</label>
                 <ValidationMessage For="() => Input.PhoneNumber" class="text-danger" />
             </div>
-            <button type="submit" class="w-100 btn btn-lg btn-primary">Save</button>
+            <button type="submit" class="w-100 btn btn-lg btn-primary">Сохранить</button>
         </EditForm>
     </div>
 </div>
@@ -81,21 +81,21 @@
             var setPhoneResult = await UserManager.SetPhoneNumberAsync(user, Input.PhoneNumber);
             if (!setPhoneResult.Succeeded)
             {
-                IdentityStatusMessage = "Error: Failed to set phone number.";
+                IdentityStatusMessage = "Ошибка: не удалось сохранить номер телефона.";
                 RedirectManager.RedirectToCurrentPage();
                 return;
             }
         }
 
         await SignInManager.RefreshSignInAsync(user);
-        IdentityStatusMessage = "Your profile has been updated";
+        IdentityStatusMessage = "Профиль обновлён.";
         RedirectManager.RedirectToCurrentPage();
     }
 
     private sealed class InputModel
     {
-        [Phone]
-        [Display(Name = "Phone number")]
+        [Phone(ErrorMessage = "Некорректный номер телефона")]
+        [Display(Name = "Номер телефона")]
         public string? PhoneNumber { get; set; }
     }
 }

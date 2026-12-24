@@ -57,6 +57,19 @@ public sealed class EventService(
             _ => query
         };
 
+        // Диапазон дат для календарной сетки (месяц). Использует индекс IX_Events_StartsAt.
+        if (filter.From is not null)
+        {
+            var from = filter.From.Value;
+            query = query.Where(e => e.StartsAt >= from);
+        }
+
+        if (filter.To is not null)
+        {
+            var to = filter.To.Value;
+            query = query.Where(e => e.StartsAt < to);
+        }
+
         // Один SQL-запрос с коррелированными подзапросами — без N+1.
         return await query
             .OrderBy(e => e.StartsAt)

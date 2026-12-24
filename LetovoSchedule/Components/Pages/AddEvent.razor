@@ -1,5 +1,6 @@
 @page "/events/add"
 
+@using System.Globalization
 @using System.Security.Claims
 @using Microsoft.AspNetCore.Authorization
 @using Microsoft.AspNetCore.Components.Authorization
@@ -76,6 +77,9 @@
     [SupplyParameterFromQuery]
     private string? Scope { get; set; }
 
+    [SupplyParameterFromQuery]
+    private string? Date { get; set; }
+
     private string? error;
     private bool isAdmin;
 
@@ -87,8 +91,16 @@
 
         if (Input.StartsAt == default)
         {
-            var now = DateTime.Now;
-            Input.StartsAt = new DateTime(now.Year, now.Month, now.Day, now.Hour, now.Minute, 0);
+            if (DateTime.TryParse(Date, CultureInfo.InvariantCulture, DateTimeStyles.None, out var selectedDate))
+            {
+                var now = DateTime.Now;
+                Input.StartsAt = new DateTime(selectedDate.Year, selectedDate.Month, selectedDate.Day, now.Hour, now.Minute, 0);
+            }
+            else
+            {
+                var now = DateTime.Now;
+                Input.StartsAt = new DateTime(now.Year, now.Month, now.Day, now.Hour, now.Minute, 0);
+            }
         }
     }
 
@@ -108,6 +120,6 @@
             return;
         }
 
-        NavigationManager.NavigateTo("/");
+        NavigationManager.NavigateTo($"/?date={Input.StartsAt:yyyy-MM-dd}");
     }
 }

@@ -1,5 +1,6 @@
 @page "/"
 
+@using System.Globalization
 @using System.Security.Claims
 @using LetovoSchedule.Data
 @using LetovoSchedule.Services
@@ -26,7 +27,7 @@
 </div>
 
 <div class="row g-2 mb-3 align-items-center">
-    <div class="col-md-5">
+    <div class="col-md-4">
         <input type="search"
                class="form-control"
                placeholder="Поиск по названию или описанию…"
@@ -34,22 +35,33 @@
                value="@search"
                @oninput="OnSearchInput" />
     </div>
-    <div class="col-md-4">
-        <div class="btn-group" role="group" aria-label="Фильтр по времени">
-            <button type="button" class="btn @(timeFilter == EventTimeFilter.All ? "btn-primary" : "btn-outline-primary")"
-                    @onclick="() => SetTimeFilter(EventTimeFilter.All)">Все</button>
-            <button type="button" class="btn @(timeFilter == EventTimeFilter.Upcoming ? "btn-primary" : "btn-outline-primary")"
-                    @onclick="() => SetTimeFilter(EventTimeFilter.Upcoming)">Предстоящие</button>
-            <button type="button" class="btn @(timeFilter == EventTimeFilter.Past ? "btn-primary" : "btn-outline-primary")"
-                    @onclick="() => SetTimeFilter(EventTimeFilter.Past)">Прошедшие</button>
+    @if (viewMode == "list")
+    {
+        <div class="col-md-5">
+            <div class="btn-group" role="group" aria-label="Фильтр по времени">
+                <button type="button" class="btn @(timeFilter == EventTimeFilter.All ? "btn-primary" : "btn-outline-primary")"
+                        @onclick="() => SetTimeFilter(EventTimeFilter.All)">Все</button>
+                <button type="button" class="btn @(timeFilter == EventTimeFilter.Upcoming ? "btn-primary" : "btn-outline-primary")"
+                        @onclick="() => SetTimeFilter(EventTimeFilter.Upcoming)">Предстоящие</button>
+                <button type="button" class="btn @(timeFilter == EventTimeFilter.Past ? "btn-primary" : "btn-outline-primary")"
+                        @onclick="() => SetTimeFilter(EventTimeFilter.Past)">Прошедшие</button>
+            </div>
         </div>
-    </div>
+    }
     <div class="col-md-3">
         <select class="form-select" aria-label="Тип событий" value="@ScopeValue" @onchange="OnScopeChanged">
             <option value="all">Все типы</option>
             <option value="school">Только общешкольные</option>
-            <option value="personal">Только мои личные</option>
+            <option value="personal" disabled="@(!isAuthenticated)">Только мои личные</option>
         </select>
+    </div>
+    <div class="col-md-5 ms-md-auto d-flex justify-content-md-end">
+        <div class="btn-group" role="group" aria-label="Вид расписания">
+            <button type="button" class="btn @(viewMode == "calendar" ? "btn-primary" : "btn-outline-primary")"
+                    @onclick='() => SetViewMode("calendar")' >Календарь</button>
+            <button type="button" class="btn @(viewMode == "list" ? "btn-primary" : "btn-outline-primary")"
+                    @onclick='() => SetViewMode("list")' >Список</button>
+        </div>
     </div>
 </div>
 
@@ -58,9 +70,139 @@
     <div class="alert alert-danger" role="alert">@error</div>
 }
 
-@if (events is null)
+@if (loading)
 {
     <p><em>Загрузка…</em></p>
+}
+else if (viewMode == "calendar")
+{
+    <div class="calendar-toolbar d-flex flex-wrap align-items-center gap-2 mb-2">
+        <div class="btn-group" role="group" aria-label="Навигация по месяцам">
+            <button type="button" class="btn btn-outline-secondary" aria-label="Предыдущий месяц" @onclick="() => ChangeMonth(-1)">‹</button>
+            <button type="button" class="btn btn-outline-secondary" @onclick="GoToToday">Сегодня</button>
+            <button type="button" class="btn btn-outline-secondary" aria-label="Следующий месяц" @onclick="() => ChangeMonth(1)">›</button>
+        </div>
+        <h2 class="calendar-month-title h4 mb-0">@MonthTitle</h2>
+        <div class="calendar-legend ms-auto d-flex flex-wrap gap-3 small text-muted">
+            <span><span class="legend-dot legend-school"></span>Общешкольные</span>
+            <span><span class="legend-dot legend-personal"></span>Личные</span>
+        </div>
+    </div>
+
+    <div class="calendar-grid" role="grid" aria-label="@($"Календарь на {MonthTitle}")">
+        <div class="calendar-head" role="row">
+            @foreach (var dayName in DayNames)
+            {
+                <div class="calendar-head-cell" role="columnheader">@dayName</div>
+            }
+        </div>
+        @foreach (var week in Weeks)
+        {
+            <div class="calendar-week" role="row">
+                @foreach (var day in week)
+                {
+                    var dayEvents = EventsOn(day);
+                    var inMonth = day.Month == displayMonth.Month && day.Year == displayMonth.Year;
+                    <div class="calendar-cell @(inMonth ? "" : "other-month") @(day == today ? "today" : "") @(selectedDate == day ? "selected" : "")"
+                         role="gridcell"
+                         data-date="@day.ToString("yyyy-MM-dd")"
+                         @onclick="() => SelectDate(day)">
+                        <div class="calendar-day-number">
+                            <span>@day.Day</span>
+                        </div>
+                        <div class="calendar-events">
+                            @foreach (var ev in dayEvents.Take(3))
+                            {
+                                <a class="calendar-chip @(ev.Event.Scope == EventScope.Personal ? "chip-personal" : "chip-school")"
+                                   href="@($"events/{ev.Event.Id}")"
+                                   title="@($"{ev.Event.StartsAt:HH:mm} {ev.Event.Title}")"
+                                   @onclick:stopPropagation="true">
+                                    <span class="chip-time">@ev.Event.StartsAt.ToString("HH:mm")</span>
+                                    <span class="chip-title">@ev.Event.Title</span>
+                                </a>
+                            }
+                            @if (dayEvents.Count > 3)
+                            {
+                                <button type="button" class="calendar-more" @onclick:stopPropagation="true" @onclick="() => SelectDate(day)">
+                                    ещё @(dayEvents.Count - 3)
+                                </button>
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+
+    @if (selectedDate is not null)
+    {
+        var selectedEvents = EventsOn(selectedDate.Value);
+        <div class="calendar-day-panel card mt-3" aria-label="События выбранного дня">
+            <div class="card-header d-flex flex-wrap align-items-center gap-2">
+                <strong>@SelectedDateTitle</strong>
+                <button type="button" class="btn btn-sm btn-outline-secondary ms-auto" @onclick="() => selectedDate = null">Закрыть</button>
+            </div>
+            <div class="card-body">
+                @if (selectedEvents.Count == 0)
+                {
+                    <p class="text-muted mb-2">На этот день событий нет.</p>
+                }
+                else
+                {
+                    <div class="list-group list-group-flush mb-2">
+                        @foreach (var item in selectedEvents)
+                        {
+                            <div class="list-group-item px-0">
+                                <div class="d-flex flex-wrap align-items-center gap-2">
+                                    <span class="text-nowrap fw-semibold">@item.Event.StartsAt.ToString("HH:mm")</span>
+                                    <a href="@($"events/{item.Event.Id}")" class="fw-semibold">@item.Event.Title</a>
+                                    @if (item.Event.Scope == EventScope.Personal)
+                                    {
+                                        <span class="badge bg-secondary">Личное</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-primary">Общешкольное</span>
+                                    }
+                                    <div class="ms-auto d-flex flex-wrap gap-1">
+                                        <a class="btn btn-sm btn-outline-secondary" href="@($"events/{item.Event.Id}")">Подробнее</a>
+                                        @if (item.Event.Scope == EventScope.School && isAuthenticated)
+                                        {
+                                            @if (item.IsRegistered)
+                                            {
+                                                <button type="button" class="btn btn-sm btn-outline-secondary"
+                                                        @onclick="() => UnregisterAsync(item.Event.Id)">Отменить</button>
+                                            }
+                                            else
+                                            {
+                                                <button type="button" class="btn btn-sm btn-outline-primary"
+                                                        @onclick="() => RegisterAsync(item.Event.Id)">Записаться</button>
+                                            }
+                                        }
+                                        @if (CanEdit(item))
+                                        {
+                                            <a class="btn btn-sm btn-outline-secondary" href="@($"events/{item.Event.Id}/edit")">Изменить</a>
+                                        }
+                                    </div>
+                                </div>
+                                <div class="event-preview small text-muted mt-1">@Markdown.ToPlainText(item.Event.Description)</div>
+                            </div>
+                        }
+                    </div>
+                }
+                @if (isAuthenticated)
+                {
+                    <a class="btn btn-sm btn-success"
+                       href="@($"events/add?scope=personal&date={selectedDate.Value:yyyy-MM-dd}")">Добавить личное событие в этот день</a>
+                }
+                @if (isAdmin)
+                {
+                    <a class="btn btn-sm btn-primary ms-1"
+                       href="@($"events/add?scope=school&date={selectedDate.Value:yyyy-MM-dd}")">Добавить общешкольное мероприятие</a>
+                }
+            </div>
+        </div>
+    }
 }
 else if (events.Count == 0)
 {
@@ -121,11 +263,31 @@ else
 }
 
 @code {
-    private List<EventWithCount>? events;
+    private static readonly string[] MonthNames =
+    [
+        "Январь", "Февраль", "Март", "Апрель", "Май", "Июнь",
+        "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"
+    ];
+
+    private static readonly string[] MonthNamesGenitive =
+    [
+        "января", "февраля", "марта", "апреля", "мая", "июня",
+        "июля", "августа", "сентября", "октября", "ноября", "декабря"
+    ];
+
+    private static readonly string[] DayNames = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
+    private static readonly string[] WeekDayNames = ["понедельник", "вторник", "среда", "четверг", "пятница", "суббота", "воскресенье"];
+
+    private List<EventWithCount> events = [];
     private string search = string.Empty;
     private EventTimeFilter timeFilter = EventTimeFilter.All;
     private EventScopeFilter scopeFilter = EventScopeFilter.All;
+    private string viewMode = "calendar";
+    private DateTime displayMonth = new(DateTime.Today.Year, DateTime.Today.Month, 1);
+    private DateTime? selectedDate;
+    private DateTime today = DateTime.Today;
     private string? error;
+    private bool loading = true;
     private bool isAuthenticated;
     private bool isAdmin;
     private string? userId;
@@ -138,8 +300,65 @@ else
         _ => "all"
     };
 
+    private string MonthTitle => $"{MonthNames[displayMonth.Month - 1]} {displayMonth.Year}";
+
+    private string SelectedDateTitle
+    {
+        get
+        {
+            if (selectedDate is not { } d) return string.Empty;
+            var weekday = WeekDayNames[((int)d.DayOfWeek + 6) % 7];
+            return $"{d.Day} {MonthNamesGenitive[d.Month - 1]} {d.Year}, {weekday}";
+        }
+    }
+
+    /// <summary>
+    /// Недели месяца (с понедельника), включая дни соседних месяцев,
+    /// чтобы сетка была полной, как в Google Calendar.
+    /// </summary>
+    private List<List<DateTime>> Weeks
+    {
+        get
+        {
+            var first = new DateTime(displayMonth.Year, displayMonth.Month, 1);
+            var offset = ((int)first.DayOfWeek + 6) % 7;
+            var gridStart = first.AddDays(-offset);
+            var daysInMonth = DateTime.DaysInMonth(displayMonth.Year, displayMonth.Month);
+            var weeksCount = (int)Math.Ceiling((offset + daysInMonth) / 7.0);
+            var weeks = new List<List<DateTime>>(weeksCount);
+            for (var w = 0; w < weeksCount; w++)
+            {
+                var week = new List<DateTime>(7);
+                for (var d = 0; d < 7; d++)
+                {
+                    week.Add(gridStart.AddDays(w * 7 + d));
+                }
+                weeks.Add(week);
+            }
+            return weeks;
+        }
+    }
+
+    private (DateTime From, DateTime To) CalendarRange()
+    {
+        var weeks = Weeks;
+        var from = weeks[0][0];
+        var to = weeks[^1][6].AddDays(1);
+        return (from, to);
+    }
+
+    [SupplyParameterFromQuery]
+    private string? Date { get; set; }
+
     protected override async Task OnInitializedAsync()
     {
+        if (DateTime.TryParse(Date, CultureInfo.InvariantCulture, DateTimeStyles.None, out var initialDate))
+        {
+            today = DateTime.Today;
+            displayMonth = new DateTime(initialDate.Year, initialDate.Month, 1);
+            selectedDate = initialDate;
+        }
+
         var state = await AuthStateProvider.GetAuthenticationStateAsync();
         isAuthenticated = state.User.Identity?.IsAuthenticated == true;
         isAdmin = state.User.IsInRole(DbSeeder.AdminRole);
@@ -155,6 +374,36 @@ else
     private bool CanEdit(EventWithCount item) =>
         (item.Event.Scope == EventScope.School && isAdmin) ||
         (item.Event.Scope == EventScope.Personal && item.Event.OwnerUserId == userId);
+
+    private List<EventWithCount> EventsOn(DateTime day) =>
+        events
+            .Where(e => e.Event.StartsAt.Date == day.Date)
+            .OrderBy(e => e.Event.StartsAt)
+            .ThenBy(e => e.Event.Id)
+            .ToList();
+
+    private void SelectDate(DateTime day) => selectedDate = day;
+
+    private async Task ChangeMonth(int delta)
+    {
+        displayMonth = displayMonth.AddMonths(delta);
+        selectedDate = null;
+        await LoadAsync();
+    }
+
+    private async Task GoToToday()
+    {
+        today = DateTime.Today;
+        displayMonth = new DateTime(today.Year, today.Month, 1);
+        selectedDate = today;
+        await LoadAsync();
+    }
+
+    private async Task SetViewMode(string mode)
+    {
+        viewMode = mode;
+        await LoadAsync();
+    }
 
     private async Task OnSearchInput(ChangeEventArgs e)
     {
@@ -194,15 +443,31 @@ else
     private async Task LoadAsync()
     {
         error = null;
+        loading = true;
         try
         {
-            events = (await EventService.GetEventsAsync(new EventFilter(search, timeFilter, scopeFilter), userId))
-                .ToList();
+            EventFilter filter;
+            if (viewMode == "calendar")
+            {
+                var (from, to) = CalendarRange();
+                filter = new EventFilter(search, EventTimeFilter.All, scopeFilter, from, to);
+            }
+            else
+            {
+                filter = new EventFilter(search, timeFilter, scopeFilter);
+            }
+
+            events = (await EventService.GetEventsAsync(filter, userId)).ToList();
+            today = DateTime.Today;
         }
         catch (Exception)
         {
             error = "Не удалось загрузить расписание. Попробуйте обновить страницу.";
             events = [];
+        }
+        finally
+        {
+            loading = false;
         }
     }
 

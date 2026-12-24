@@ -16,17 +16,16 @@
 @inject IdentityRedirectManager RedirectManager
 @inject ILogger<ExternalLogin> Logger
 
-<PageTitle>Register</PageTitle>
+<PageTitle>Внешний вход</PageTitle>
 
 <StatusMessage Message="@message" />
-<h1>Register</h1>
-<h2>Associate your @ProviderDisplayName account.</h2>
+<h1>Регистрация через внешний сервис</h1>
+<h2>Привяжите аккаунт @ProviderDisplayName.</h2>
 <hr />
 
 <div class="alert alert-info">
-    You've successfully authenticated with <strong>@ProviderDisplayName</strong>.
-    Please enter an email address for this site below and click the Register button to finish
-    logging in.
+    Вы успешно авторизовались через <strong>@ProviderDisplayName</strong>.
+    Введите email для этого сайта и нажмите «Зарегистрироваться», чтобы завершить вход.
 </div>
 
 <div class="row">
@@ -37,11 +36,11 @@
                 <ValidationSummary class="text-danger" />
             </div>
             <div class="form-floating mb-3">
-                <InputText @bind-Value="Input.Email" id="Input.Email" class="form-control" autocomplete="email" placeholder="Please enter your email." />
+                <InputText @bind-Value="Input.Email" id="Input.Email" class="form-control" autocomplete="email" placeholder="Введите email" />
                 <label for="Input.Email" class="form-label">Email</label>
                 <ValidationMessage For="() => Input.Email" />
             </div>
-            <button type="submit" class="w-100 btn btn-lg btn-primary">Register</button>
+            <button type="submit" class="w-100 btn btn-lg btn-primary">Зарегистрироваться</button>
         </EditForm>
     </div>
 </div>
@@ -80,7 +79,7 @@
 
         if (RemoteError is not null)
         {
-            IdentityStatusMessage = $"Error from external provider: {RemoteError}";
+            IdentityStatusMessage = $"Ошибка внешнего сервиса: {RemoteError}";
             RedirectManager.RedirectTo("Account/Login");
             return;
         }
@@ -88,7 +87,7 @@
         var info = await SignInManager.GetExternalLoginInfoAsync();
         if (info is null)
         {
-            IdentityStatusMessage = "Error loading external login information.";
+            IdentityStatusMessage = "Ошибка загрузки данных внешнего входа.";
             RedirectManager.RedirectTo("Account/Login");
             return;
         }
@@ -113,7 +112,7 @@
     {
         if (externalLoginInfo is null)
         {
-            IdentityStatusMessage = "Error loading external login information.";
+            IdentityStatusMessage = "Ошибка загрузки данных внешнего входа.";
             RedirectManager.RedirectTo("Account/Login");
             return;
         }
@@ -122,8 +121,7 @@
         var result = await SignInManager.ExternalLoginSignInAsync(
             externalLoginInfo.LoginProvider,
             externalLoginInfo.ProviderKey,
-            isPersistent: false,
-            bypassTwoFactor: true);
+            isPersistent: false);
 
         if (result.Succeeded)
         {
@@ -151,7 +149,7 @@
     {
         if (externalLoginInfo is null)
         {
-            IdentityStatusMessage = "Error loading external login information during confirmation.";
+            IdentityStatusMessage = "Ошибка загрузки данных внешнего входа при подтверждении.";
             RedirectManager.RedirectTo("Account/Login");
             return;
         }
@@ -193,7 +191,7 @@
         }
         else
         {
-            message = $"Error: {string.Join(",", result.Errors.Select(error => error.Description))}";
+            message = $"Ошибка: {string.Join(", ", result.Errors.Select(error => error.Description))}";
         }
     }
 
@@ -221,8 +219,9 @@
 
     private sealed class InputModel
     {
-        [Required]
-        [EmailAddress]
+        [Required(ErrorMessage = "Укажите email")]
+        [EmailAddress(ErrorMessage = "Некорректный email")]
+        [Display(Name = "Email")]
         public string Email { get; set; } = "";
     }
 }

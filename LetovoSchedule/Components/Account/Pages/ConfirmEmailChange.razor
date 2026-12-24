@@ -1,4 +1,4 @@
-﻿@page "/Account/ConfirmEmailChange"
+@page "/Account/ConfirmEmailChange"
 
 @using System.Text
 @using Microsoft.AspNetCore.Identity
@@ -9,10 +9,9 @@
 @inject SignInManager<ApplicationUser> SignInManager
 @inject IdentityRedirectManager RedirectManager
 
-<PageTitle>Confirm email change</PageTitle>
+<PageTitle>Подтверждение смены email</PageTitle>
 
-<h1>Confirm email change</h1>
-
+<h1>Подтверждение смены email</h1>
 <StatusMessage Message="@message" />
 
 @code {
@@ -40,7 +39,7 @@
 
         if (UserId is null || Email is null || Code is null)
         {
-            IdentityStatusMessage = "Error: Invalid email change confirmation link.";
+            IdentityStatusMessage = "Ошибка: недействительная ссылка подтверждения смены email.";
             RedirectManager.RedirectTo("Account/Login");
             return;
         }
@@ -48,7 +47,7 @@
         var user = await UserManager.FindByIdAsync(UserId);
         if (user is null)
         {
-            message = $"Error: Unable to find user with Id '{UserId}'";
+            message = "Ошибка: пользователь не найден.";
             return;
         }
 
@@ -56,7 +55,7 @@
         var result = await UserManager.ChangeEmailAsync(user, Email, code);
         if (!result.Succeeded)
         {
-            message = "Error changing email.";
+            message = "Ошибка смены email.";
             return;
         }
 
@@ -65,11 +64,11 @@
         var setUserNameResult = await UserManager.SetUserNameAsync(user, Email);
         if (!setUserNameResult.Succeeded)
         {
-            message = "Error changing user name.";
+            message = "Ошибка смены логина.";
             return;
         }
 
         await SignInManager.RefreshSignInAsync(user);
-        message = "Thank you for confirming your email change.";
+        message = "Спасибо, смена email подтверждена.";
     }
 }
