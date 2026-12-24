@@ -1,60 +1,614 @@
+/* ==========================================================================
+   LetovoSchedule — «Evangelion / NERV MAGI» terminal style
+   Тёмный терминал, оранжевые акценты, предупреждающие полосы, моноширинные
+   подписи. Все кастомные классы календаря и Bootstrap-утилиты сохранены,
+   чтобы логика страниц и тесты не менялись.
+   ========================================================================== */
+
+:root {
+    color-scheme: dark;
+
+    --ev-bg: #08090c;
+    --ev-bg-2: #0d1015;
+    --ev-panel: #11151c;
+    --ev-panel-2: #161b24;
+    --ev-panel-3: #1d2430;
+    --ev-line: #2b3442;
+    --ev-line-strong: #3b4757;
+
+    --ev-orange: #ff6a00;
+    --ev-orange-bright: #ff922b;
+    --ev-amber: #ffb000;
+    --ev-green: #35f0a0;
+    --ev-cyan: #46d9ff;
+    --ev-red: #ff3b3b;
+
+    --ev-text: #ece7da;
+    --ev-text-soft: #c8c2b4;
+    --ev-muted: #8b93a1;
+
+    --ev-font: "Bahnschrift", "DIN Alternate", "Roboto Condensed", "Arial Narrow",
+        "Segoe UI", Arial, sans-serif;
+    --ev-mono: "JetBrains Mono", "Cascadia Mono", "Consolas", "Liberation Mono", monospace;
+}
+
+html {
+    background-color: var(--ev-bg);
+}
+
 html, body {
-    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    font-family: var(--ev-font);
+    color: var(--ev-text);
+    background-color: var(--ev-bg);
 }
 
-a, .btn-link {
-    color: #006bb7;
+body {
+    min-height: 100vh;
+    letter-spacing: 0.015em;
+    background-image:
+        repeating-linear-gradient(
+            to bottom,
+            rgba(255, 255, 255, 0.018) 0,
+            rgba(255, 255, 255, 0.018) 1px,
+            transparent 1px,
+            transparent 3px
+        ),
+        radial-gradient(circle at 12% -10%, rgba(255, 106, 0, 0.14), transparent 46%),
+        radial-gradient(circle at 92% 8%, rgba(53, 240, 160, 0.07), transparent 42%),
+        linear-gradient(180deg, var(--ev-bg-2) 0%, var(--ev-bg) 60%);
+    background-attachment: fixed;
 }
 
-.btn-primary {
-    color: #fff;
-    background-color: #1b6ec2;
-    border-color: #1861ac;
+::selection {
+    background: var(--ev-orange);
+    color: #0b0b0b;
 }
 
-.btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-control:focus, .form-check-input:focus {
-  box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem #258cfb;
+/* --- Типографика --------------------------------------------------------- */
+
+h1, h2, h3, h4, h5, h6 {
+    color: var(--ev-text);
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    font-weight: 700;
 }
 
-.content {
-    padding-top: 1.1rem;
+h1 {
+    position: relative;
+    padding-left: 0.9rem;
+    border-left: 5px solid var(--ev-orange);
+    text-shadow: 0 0 18px rgba(255, 106, 0, 0.35);
 }
 
 h1:focus {
     outline: none;
 }
 
-.valid.modified:not([type=checkbox]) {
-    outline: 1px solid #26b050;
+h1::after {
+    content: "";
+    display: block;
+    margin-top: 0.45rem;
+    height: 4px;
+    max-width: 22rem;
+    background-image: repeating-linear-gradient(
+        -45deg,
+        var(--ev-orange) 0 8px,
+        #0b0b0b 8px 16px
+    );
 }
 
-.invalid {
-    outline: 1px solid #e50000;
+h2 { color: var(--ev-orange-bright); }
+h3 { color: var(--ev-amber); }
+
+a, .btn-link {
+    color: var(--ev-orange-bright);
+    text-decoration-color: rgba(255, 138, 31, 0.45);
+    text-underline-offset: 0.18em;
 }
 
-.validation-message {
-    color: #e50000;
+a:hover, .btn-link:hover {
+    color: var(--ev-amber);
 }
 
-.blazor-error-boundary {
-    background: url(data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNTYiIGhlaWdodD0iNDkiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgeG1sbnM6eGxpbms9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkveGxpbmsiIG92ZXJmbG93PSJoaWRkZW4iPjxkZWZzPjxjbGlwUGF0aCBpZD0iY2xpcDAiPjxyZWN0IHg9IjIzNSIgeT0iNTEiIHdpZHRoPSI1NiIgaGVpZ2h0PSI0OSIvPjwvY2xpcFBhdGg+PC9kZWZzPjxnIGNsaXAtcGF0aD0idXJsKCNjbGlwMCkiIHRyYW5zZm9ybT0idHJhbnNsYXRlKC0yMzUgLTUxKSI+PHBhdGggZD0iTTI2My41MDYgNTFDMjY0LjcxNyA1MSAyNjUuODEzIDUxLjQ4MzcgMjY2LjYwNiA1Mi4yNjU4TDI2Ny4wNTIgNTIuNzk4NyAyNjcuNTM5IDUzLjYyODMgMjkwLjE4NSA5Mi4xODMxIDI5MC41NDUgOTIuNzk1IDI5MC42NTYgOTIuOTk2QzI5MC44NzcgOTMuNTEzIDI5MSA5NC4wODE1IDI5MSA5NC42NzgyIDI5MSA5Ny4wNjUxIDI4OS4wMzggOTkgMjg2LjYxNyA5OUwyNDAuMzgzIDk5QzIzNy45NjMgOTkgMjM2IDk3LjA2NTEgMjM2IDk0LjY3ODIgMjM2IDk0LjM3OTkgMjM2LjAzMSA5NC4wODg2IDIzNi4wODkgOTMuODA3MkwyMzYuMzM4IDkzLjAxNjIgMjM2Ljg1OCA5Mi4xMzE0IDI1OS40NzMgNTMuNjI5NCAyNTkuOTYxIDUyLjc5ODUgMjYwLjQwNyA1Mi4yNjU4QzI2MS4yIDUxLjQ4MzcgMjYyLjI5NiA1MSAyNjMuNTA2IDUxWk0yNjMuNTg2IDY2LjAxODNDMjYwLjczNyA2Ni4wMTgzIDI1OS4zMTMgNjcuMTI0NSAyNTkuMzEzIDY5LjMzNyAyNTkuMzEzIDY5LjYxMDIgMjU5LjMzMiA2OS44NjA4IDI1OS4zNzEgNzAuMDg4N0wyNjEuNzk1IDg0LjAxNjEgMjY1LjM4IDg0LjAxNjEgMjY3LjgyMSA2OS43NDc1QzI2Ny44NiA2OS43MzA5IDI2Ny44NzkgNjkuNTg3NyAyNjcuODc5IDY5LjMxNzkgMjY3Ljg3OSA2Ny4xMTgyIDI2Ni40NDggNjYuMDE4MyAyNjMuNTg2IDY2LjAxODNaTTI2My41NzYgODYuMDU0N0MyNjEuMDQ5IDg2LjA1NDcgMjU5Ljc4NiA4Ny4zMDA1IDI1OS43ODYgODkuNzkyMSAyNTkuNzg2IDkyLjI4MzcgMjYxLjA0OSA5My41Mjk1IDI2My41NzYgOTMuNTI5NSAyNjYuMTE2IDkzLjUyOTUgMjY3LjM4NyA5Mi4yODM3IDI2Ny4zODcgODkuNzkyMSAyNjcuMzg3IDg3LjMwMDUgMjY2LjExNiA4Ni4wNTQ3IDI2My41NzYgODYuMDU0N1oiIGZpbGw9IiNGRkU1MDAiIGZpbGwtcnVsZT0iZXZlbm9kZCIvPjwvZz48L3N2Zz4=) no-repeat 1rem/1.8rem, #b32121;
-    padding: 1rem 1rem 1rem 3.7rem;
-    color: white;
+.text-muted {
+    color: var(--ev-muted) !important;
 }
 
-    .blazor-error-boundary::after {
-        content: "An error has occurred."
-    }
-
-.darker-border-checkbox.form-check-input {
-    border-color: #929292;
+.text-secondary {
+    color: var(--ev-muted) !important;
 }
 
-.form-floating > .form-control-plaintext::placeholder, .form-floating > .form-control::placeholder {
-    color: var(--bs-secondary-color);
+code {
+    color: var(--ev-green);
+    background: rgba(53, 240, 160, 0.08);
+    border: 1px solid rgba(53, 240, 160, 0.25);
+    border-radius: 2px;
+    padding: 0.05rem 0.3rem;
+}
+
+hr {
+    border-color: var(--ev-line);
+    opacity: 1;
+}
+
+/* --- Верхняя панель и контент ------------------------------------------- */
+
+.content {
+    padding-top: 1.4rem;
+}
+
+#blazor-error-ui {
+    background: #1b0f03;
+    color: var(--ev-amber);
+    border-top: 2px solid var(--ev-orange);
+}
+
+/* --- Кнопки -------------------------------------------------------------- */
+
+.btn {
+    --bs-btn-font-family: var(--ev-font);
+    --bs-btn-border-radius: 2px;
+    --bs-btn-font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.btn:focus,
+.btn:active:focus,
+.btn-link.nav-link:focus,
+.form-control:focus,
+.form-select:focus,
+.form-check-input:focus {
+    box-shadow: 0 0 0 0.12rem #050505, 0 0 0 0.26rem var(--ev-orange);
+}
+
+.btn-primary {
+    --bs-btn-color: #0b0b0b;
+    --bs-btn-bg: var(--ev-orange);
+    --bs-btn-border-color: var(--ev-orange);
+    --bs-btn-hover-color: #0b0b0b;
+    --bs-btn-hover-bg: var(--ev-orange-bright);
+    --bs-btn-hover-border-color: var(--ev-orange-bright);
+    --bs-btn-active-color: #0b0b0b;
+    --bs-btn-active-bg: var(--ev-amber);
+    --bs-btn-active-border-color: var(--ev-amber);
+    --bs-btn-disabled-bg: #6b4a25;
+    --bs-btn-disabled-border-color: #6b4a25;
+    --bs-btn-disabled-color: #1a1a1a;
+    box-shadow: 0 0 16px rgba(255, 106, 0, 0.25);
+}
+
+.btn-outline-primary {
+    --bs-btn-color: var(--ev-orange-bright);
+    --bs-btn-border-color: var(--ev-orange);
+    --bs-btn-hover-color: #0b0b0b;
+    --bs-btn-hover-bg: var(--ev-orange);
+    --bs-btn-hover-border-color: var(--ev-orange);
+    --bs-btn-active-color: #0b0b0b;
+    --bs-btn-active-bg: var(--ev-amber);
+    --bs-btn-active-border-color: var(--ev-amber);
+}
+
+.btn-secondary {
+    --bs-btn-color: var(--ev-text);
+    --bs-btn-bg: #232b37;
+    --bs-btn-border-color: var(--ev-line-strong);
+    --bs-btn-hover-color: var(--ev-text);
+    --bs-btn-hover-bg: #2e3948;
+    --bs-btn-hover-border-color: var(--ev-line-strong);
+    --bs-btn-active-color: var(--ev-text);
+    --bs-btn-active-bg: #394657;
+    --bs-btn-active-border-color: var(--ev-line-strong);
+}
+
+.btn-outline-secondary {
+    --bs-btn-color: var(--ev-text-soft);
+    --bs-btn-border-color: var(--ev-line-strong);
+    --bs-btn-hover-color: var(--ev-text);
+    --bs-btn-hover-bg: #26303d;
+    --bs-btn-hover-border-color: var(--ev-orange);
+    --bs-btn-active-color: var(--ev-text);
+    --bs-btn-active-bg: #2f3a49;
+    --bs-btn-active-border-color: var(--ev-orange);
+}
+
+.btn-success {
+    --bs-btn-color: #05160f;
+    --bs-btn-bg: var(--ev-green);
+    --bs-btn-border-color: var(--ev-green);
+    --bs-btn-hover-color: #05160f;
+    --bs-btn-hover-bg: #6ff7c0;
+    --bs-btn-hover-border-color: #6ff7c0;
+    --bs-btn-active-color: #05160f;
+    --bs-btn-active-bg: var(--ev-green);
+    --bs-btn-active-border-color: var(--ev-green);
+    box-shadow: 0 0 14px rgba(53, 240, 160, 0.2);
+}
+
+.btn-outline-danger {
+    --bs-btn-color: var(--ev-red);
+    --bs-btn-border-color: var(--ev-red);
+    --bs-btn-hover-color: #150000;
+    --bs-btn-hover-bg: var(--ev-red);
+    --bs-btn-hover-border-color: var(--ev-red);
+}
+
+.btn-danger {
+    --bs-btn-color: #150000;
+    --bs-btn-bg: var(--ev-red);
+    --bs-btn-border-color: var(--ev-red);
+    --bs-btn-hover-color: #150000;
+    --bs-btn-hover-bg: #ff5c5c;
+    --bs-btn-hover-border-color: #ff5c5c;
+}
+
+.btn-outline-warning {
+    --bs-btn-color: var(--ev-amber);
+    --bs-btn-border-color: var(--ev-amber);
+    --bs-btn-hover-color: #151000;
+    --bs-btn-hover-bg: var(--ev-amber);
+    --bs-btn-hover-border-color: var(--ev-amber);
+}
+
+/* --- Формы --------------------------------------------------------------- */
+
+.form-control,
+.form-select,
+.form-check-input {
+    background-color: #0c0f14;
+    border-color: var(--ev-line-strong);
+    color: var(--ev-text);
+    border-radius: 2px;
+}
+
+.form-control::placeholder {
+    color: #6d7480;
+}
+
+.form-control:focus,
+.form-select:focus {
+    background-color: #0c0f14;
+    border-color: var(--ev-orange);
+    color: var(--ev-text);
+}
+
+.form-select {
+    --bs-form-select-bg-img: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23ff8a1f' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
+}
+
+.form-select option {
+    background-color: #0c0f14;
+    color: var(--ev-text);
+}
+
+.form-control:disabled,
+.form-control[disabled] {
+    background-color: #181d25;
+    color: var(--ev-muted);
+}
+
+.form-label,
+.col-form-label {
+    color: var(--ev-text-soft);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    font-size: 0.82rem;
+    font-weight: 600;
+}
+
+.form-text {
+    color: var(--ev-muted);
+}
+
+.form-floating > .form-control-plaintext::placeholder,
+.form-floating > .form-control::placeholder {
+    color: var(--ev-muted);
     text-align: end;
 }
 
-.form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
+.form-floating > .form-control-plaintext:focus::placeholder,
+.form-floating > .form-control:focus::placeholder {
     text-align: start;
+}
+
+.form-floating > label {
+    color: var(--ev-muted);
+}
+
+.darker-border-checkbox.form-check-input {
+    border-color: var(--ev-line-strong);
+}
+
+.form-check-input:checked {
+    background-color: var(--ev-orange);
+    border-color: var(--ev-orange);
+}
+
+/* --- Таблицы (режим «Список» и обращения) ------------------------------- */
+
+.table {
+    --bs-table-bg: transparent;
+    --bs-table-color: var(--ev-text);
+    --bs-table-striped-color: var(--ev-text);
+    --bs-table-striped-bg: rgba(255, 255, 255, 0.025);
+    --bs-table-hover-color: var(--ev-text);
+    --bs-table-hover-bg: rgba(255, 106, 0, 0.09);
+    --bs-table-border-color: var(--ev-line);
+    border-color: var(--ev-line);
+}
+
+.table > :not(caption) > * > * {
+    border-bottom-color: var(--ev-line);
+    background-color: transparent;
+}
+
+.table thead th {
+    color: var(--ev-orange-bright);
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    font-size: 0.8rem;
+    border-bottom: 2px solid var(--ev-orange);
+    white-space: nowrap;
+}
+
+.table a {
+    color: var(--ev-text);
+    font-weight: 600;
+}
+
+.table a:hover {
+    color: var(--ev-orange-bright);
+}
+
+.event-preview {
+    color: var(--ev-text-soft);
+    max-width: 34rem;
+}
+
+.table-responsive {
+    border: 1px solid var(--ev-line);
+    border-left: 3px solid var(--ev-orange);
+    border-radius: 2px;
+    background: rgba(17, 21, 28, 0.82);
+}
+
+/* --- Карточки, списки, бейджи ------------------------------------------- */
+
+.card {
+    --bs-card-bg: rgba(17, 21, 28, 0.92);
+    --bs-card-color: var(--ev-text);
+    --bs-card-border-color: var(--ev-line);
+    --bs-card-cap-bg: var(--ev-panel-2);
+    --bs-card-cap-color: var(--ev-text);
+    border-radius: 2px;
+}
+
+.card-header {
+    border-bottom: 1px solid var(--ev-line);
+}
+
+.list-group {
+    --bs-list-group-bg: transparent;
+    --bs-list-group-color: var(--ev-text);
+    --bs-list-group-border-color: var(--ev-line);
+    --bs-list-group-action-hover-bg: rgba(255, 106, 0, 0.08);
+    --bs-list-group-action-hover-color: var(--ev-text);
+}
+
+.list-group-item {
+    background-color: transparent;
+    color: var(--ev-text);
+    border-color: var(--ev-line);
+}
+
+.badge {
+    border-radius: 2px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    font-weight: 700;
+}
+
+.badge.bg-primary {
+    background-color: var(--ev-orange) !important;
+    color: #0b0b0b !important;
+}
+
+.badge.bg-secondary {
+    background-color: #2a3340 !important;
+    color: var(--ev-green) !important;
+    border: 1px solid rgba(53, 240, 160, 0.35);
+}
+
+/* --- Алерты и валидация -------------------------------------------------- */
+
+.alert {
+    border-radius: 2px;
+    border-width: 1px;
+    border-left-width: 4px;
+    background-color: var(--ev-panel);
+    color: var(--ev-text);
+}
+
+.alert-danger {
+    background-color: rgba(255, 59, 59, 0.1);
+    border-color: rgba(255, 59, 59, 0.55);
+    color: #ffb3b3;
+}
+
+.alert-warning {
+    background-color: rgba(255, 176, 0, 0.1);
+    border-color: rgba(255, 176, 0, 0.55);
+    color: #ffe0a3;
+}
+
+.alert-success {
+    background-color: rgba(53, 240, 160, 0.08);
+    border-color: rgba(53, 240, 160, 0.5);
+    color: #b6ffe0;
+}
+
+.text-danger {
+    color: #ff7373 !important;
+}
+
+.valid.modified:not([type=checkbox]) {
+    outline: 1px solid var(--ev-green);
+}
+
+.invalid {
+    outline: 1px solid var(--ev-red);
+}
+
+.validation-message {
+    color: #ff7373;
+}
+
+/* --- Страница события ---------------------------------------------------- */
+
+.back-link,
+a.link-secondary {
+    color: var(--ev-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    font-size: 0.85rem;
+    text-decoration: none;
+}
+
+a.link-secondary:hover {
+    color: var(--ev-orange-bright);
+}
+
+.event-description {
+    margin-top: 1.25rem;
+    padding: 1.25rem 1.4rem;
+    background: rgba(17, 21, 28, 0.9);
+    border: 1px solid var(--ev-line);
+    border-left: 4px solid var(--ev-orange);
+    border-radius: 2px;
+    line-height: 1.65;
+}
+
+.event-description h1,
+.event-description h2,
+.event-description h3 {
+    text-shadow: none;
+    padding-left: 0;
+    border-left: none;
+}
+
+.event-description h1::after,
+.event-description h2::after,
+.event-description h3::after {
+    display: none;
+}
+
+.event-description h2 {
+    font-size: 1.2rem;
+    margin-top: 1rem;
+}
+
+.event-description blockquote {
+    margin: 1rem 0;
+    padding: 0.4rem 1rem;
+    border-left: 3px solid var(--ev-orange);
+    color: var(--ev-text-soft);
+    background: rgba(255, 106, 0, 0.06);
+}
+
+.event-description li::marker {
+    color: var(--ev-orange);
+}
+
+.event-description a {
+    color: var(--ev-amber);
+}
+
+/* --- Аккаунт / управление ------------------------------------------------ */
+
+.nav-pills {
+    --bs-nav-pills-link-active-bg: var(--ev-orange);
+    --bs-nav-pills-link-active-color: #0b0b0b;
+    --bs-nav-link-color: var(--ev-text-soft);
+    --bs-nav-link-hover-color: var(--ev-orange-bright);
+}
+
+.nav-link {
+    color: var(--ev-text-soft);
+    border-radius: 2px;
+}
+
+.nav-link:hover {
+    color: var(--ev-orange-bright);
+}
+
+.nav-pills .nav-link {
+    border: 1px solid transparent;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    font-size: 0.85rem;
+}
+
+.nav-pills .nav-link:hover {
+    border-color: var(--ev-line-strong);
+}
+
+.nav-pills .nav-link.active,
+.nav-pills .show > .nav-link {
+    background-color: var(--ev-orange);
+    color: #0b0b0b;
+    font-weight: 700;
+}
+
+/* --- Модалка переподключения -------------------------------------------- */
+
+#components-reconnect-modal {
+    background-color: var(--ev-panel);
+    color: var(--ev-text);
+    border: 1px solid var(--ev-orange);
+    border-radius: 2px;
+    box-shadow: 0 0 32px rgba(255, 106, 0, 0.25);
+}
+
+#components-reconnect-modal::backdrop {
+    background: rgba(0, 0, 0, 0.7);
+}
+
+/* --- Ошибки Blazor ------------------------------------------------------- */
+
+.blazor-error-boundary {
+    background: #1b0f03;
+    border-left: 4px solid var(--ev-orange);
+    padding: 1rem 1rem 1rem 1.25rem;
+    color: var(--ev-amber);
+}
+
+.blazor-error-boundary::after {
+    content: "Произошла ошибка.";
+}
+
+/* --- Скроллбар ----------------------------------------------------------- */
+
+* {
+    scrollbar-color: var(--ev-orange) #0c1015;
+    scrollbar-width: thin;
+}
+
+::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+}
+
+::-webkit-scrollbar-track {
+    background: #0c1015;
+}
+
+::-webkit-scrollbar-thumb {
+    background: #3a2a1a;
+    border: 1px solid var(--ev-orange);
+    border-radius: 2px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: var(--ev-orange);
 }

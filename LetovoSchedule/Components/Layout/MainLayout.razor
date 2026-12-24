@@ -2,8 +2,18 @@
 
 <div class="page">
     <header class="top-bar">
-        <NavMenu />
-        <a class="brand" href="">LetovoSchedule</a>
+        <div class="top-bar-inner">
+            <NavMenu />
+            <a class="brand" href="">
+                <span class="brand-mark" aria-hidden="true"></span>
+                <span class="brand-name">LetovoSchedule</span>
+                <span class="brand-sub" aria-hidden="true">EVENT TERMINAL</span>
+            </a>
+            <span class="top-bar-status" aria-hidden="true">
+                <span class="status-dot"></span>MAGI // ONLINE
+            </span>
+        </div>
+        <div class="top-bar-stripe" aria-hidden="true"></div>
     </header>
 
     <main>
@@ -11,6 +21,11 @@
             @Body
         </article>
     </main>
+
+    <footer class="ev-footer" aria-hidden="true">
+        <span>LETOVO SCHEDULE // TERMINAL 01</span>
+        <span>STATUS: NOMINAL</span>
+    </footer>
 </div>
 
 <div id="blazor-error-ui" data-nosnippet>

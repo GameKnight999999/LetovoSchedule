@@ -1,16 +1,32 @@
+/* Календарная сетка в стиле NERV/MAGI: тёмная панель, оранжевые линзы,
+   предупреждающие акценты и моноширинные цифры. */
+
 .calendar-toolbar {
     row-gap: 0.5rem;
+    padding: 0.55rem 0.7rem;
+    background: rgba(17, 21, 28, 0.9);
+    border: 1px solid #2b3442;
+    border-left: 4px solid #ff6a00;
+    border-radius: 2px;
 }
 
 .calendar-month-title {
-    font-weight: 600;
+    font-family: "JetBrains Mono", "Cascadia Mono", "Consolas", monospace;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: none;
+    color: #ff922b;
+    text-shadow: 0 0 16px rgba(255, 106, 0, 0.45);
+    margin-left: 0.25rem;
 }
 
 .calendar-grid {
-    border: 1px solid #d6d5d5;
-    border-radius: 8px;
+    border: 1px solid #2b3442;
+    border-top: 2px solid #ff6a00;
+    border-radius: 2px;
     overflow: hidden;
-    background: #fff;
+    background: rgba(13, 16, 21, 0.94);
+    box-shadow: 0 0 30px rgba(0, 0, 0, 0.45), inset 0 0 40px rgba(255, 106, 0, 0.03);
 }
 
 .calendar-head,
@@ -20,21 +36,28 @@
 }
 
 .calendar-head {
-    background: #f7f7f7;
-    border-bottom: 1px solid #d6d5d5;
+    background: linear-gradient(180deg, #1b222c 0%, #131820 100%);
+    border-bottom: 1px solid #ff6a00;
 }
 
 .calendar-head-cell {
-    padding: 0.45rem 0.5rem;
-    font-size: 0.8rem;
-    font-weight: 600;
-    color: #555;
+    padding: 0.5rem 0.5rem;
+    font-family: "JetBrains Mono", "Cascadia Mono", "Consolas", monospace;
+    font-size: 0.74rem;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    color: #ff8a1f;
     text-align: center;
     text-transform: uppercase;
+    border-right: 1px solid rgba(43, 52, 66, 0.8);
+}
+
+.calendar-head-cell:last-child {
+    border-right: none;
 }
 
 .calendar-week {
-    border-bottom: 1px solid #e6e6e6;
+    border-bottom: 1px solid #222a36;
 }
 
 .calendar-week:last-child {
@@ -42,14 +65,16 @@
 }
 
 .calendar-cell {
-    min-height: 7.25rem;
-    padding: 0.3rem;
-    border-right: 1px solid #e6e6e6;
+    min-height: 7.6rem;
+    padding: 0.32rem;
+    border-right: 1px solid #222a36;
     cursor: pointer;
     display: flex;
     flex-direction: column;
-    gap: 0.2rem;
-    transition: background-color 0.12s ease;
+    gap: 0.22rem;
+    transition: background-color 0.12s ease, box-shadow 0.12s ease;
+    position: relative;
+    background: rgba(13, 16, 21, 0.55);
 }
 
 .calendar-cell:last-child {
@@ -57,83 +82,108 @@
 }
 
 .calendar-cell:hover {
-    background-color: #f5f8fd;
+    background-color: rgba(255, 106, 0, 0.08);
+    box-shadow: inset 0 0 0 1px rgba(255, 106, 0, 0.35);
 }
 
 .calendar-cell.other-month {
-    background-color: #fafafa;
-    color: #9a9a9a;
+    background-color: rgba(8, 9, 12, 0.72);
+    color: #59606c;
 }
 
 .calendar-cell.other-month .calendar-chip {
-    opacity: 0.55;
+    opacity: 0.42;
 }
 
 .calendar-cell.today {
-    background-color: #eef5ff;
+    background-color: rgba(255, 106, 0, 0.09);
+    box-shadow: inset 0 0 0 1px rgba(255, 106, 0, 0.55);
 }
 
 .calendar-cell.selected {
-    background-color: #dce8fa;
-    box-shadow: inset 0 0 0 2px #1b6ec2;
+    background-color: rgba(255, 106, 0, 0.16);
+    box-shadow: inset 0 0 0 2px #ff6a00;
 }
 
 .calendar-day-number {
     display: flex;
     justify-content: flex-end;
-    font-size: 0.85rem;
-    font-weight: 600;
+    font-family: "JetBrains Mono", "Cascadia Mono", "Consolas", monospace;
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: #c8c2b4;
+}
+
+.calendar-cell.other-month .calendar-day-number {
+    color: #59606c;
 }
 
 .calendar-cell.today .calendar-day-number span {
-    background-color: #1b6ec2;
-    color: #fff;
-    border-radius: 50%;
-    width: 1.6rem;
-    height: 1.6rem;
+    background-color: #ff6a00;
+    color: #0b0b0b;
+    border-radius: 2px;
+    width: 1.7rem;
+    height: 1.55rem;
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    box-shadow: 0 0 12px rgba(255, 106, 0, 0.65);
 }
 
 .calendar-events {
     display: flex;
     flex-direction: column;
-    gap: 0.15rem;
+    gap: 0.18rem;
     min-width: 0;
 }
 
 .calendar-chip {
     display: flex;
     align-items: baseline;
-    gap: 0.25rem;
-    padding: 0.1rem 0.3rem;
-    border-radius: 4px;
-    font-size: 0.78rem;
-    line-height: 1.2;
+    gap: 0.28rem;
+    padding: 0.12rem 0.35rem;
+    border-radius: 2px;
+    border-left: 3px solid transparent;
+    font-size: 0.76rem;
+    line-height: 1.3;
     text-decoration: none;
     overflow: hidden;
+    transition: filter 0.12s ease, transform 0.12s ease;
 }
 
 .calendar-chip:hover {
     text-decoration: none;
-    filter: brightness(0.96);
+    filter: brightness(1.15);
+    transform: translateX(1px);
 }
 
 .chip-school {
-    background-color: #dce8fa;
-    color: #12355f;
+    background: rgba(255, 106, 0, 0.15);
+    border-left-color: #ff6a00;
+    color: #ffd2ad;
+}
+
+.chip-school:hover {
+    color: #fff1e3;
 }
 
 .chip-personal {
-    background-color: #e6dcf7;
-    color: #4a2b73;
+    background: rgba(53, 240, 160, 0.11);
+    border-left-color: #35f0a0;
+    color: #b6ffe0;
+}
+
+.chip-personal:hover {
+    color: #ecfff7;
 }
 
 .chip-time {
     flex: 0 0 auto;
-    font-weight: 600;
-    font-size: 0.72rem;
+    font-family: "JetBrains Mono", "Cascadia Mono", "Consolas", monospace;
+    font-weight: 700;
+    font-size: 0.68rem;
+    letter-spacing: 0.02em;
+    opacity: 0.95;
 }
 
 .chip-title {
@@ -145,14 +195,18 @@
 .calendar-more {
     border: none;
     background: none;
-    padding: 0 0.3rem;
-    font-size: 0.75rem;
-    color: #1b6ec2;
+    padding: 0 0.35rem;
+    font-family: "JetBrains Mono", "Cascadia Mono", "Consolas", monospace;
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #ff8a1f;
     text-align: left;
     cursor: pointer;
 }
 
 .calendar-more:hover {
+    color: #ffb000;
     text-decoration: underline;
 }
 
@@ -160,33 +214,68 @@
     display: inline-block;
     width: 0.75rem;
     height: 0.75rem;
-    border-radius: 3px;
-    margin-right: 0.3rem;
+    border-radius: 1px;
+    margin-right: 0.35rem;
     vertical-align: -0.1rem;
 }
 
 .legend-school {
-    background-color: #7aa7e0;
+    background-color: #ff6a00;
+    box-shadow: 0 0 8px rgba(255, 106, 0, 0.6);
 }
 
 .legend-personal {
-    background-color: #a98ad6;
+    background-color: #35f0a0;
+    box-shadow: 0 0 8px rgba(53, 240, 160, 0.55);
+}
+
+/* Панель выбранного дня: как окно терминала MAGI */
+.calendar-day-panel {
+    border-radius: 2px;
+    border: 1px solid #2b3442;
+    border-top: 2px solid #ff6a00;
+    background: rgba(17, 21, 28, 0.94);
+    box-shadow: 0 0 26px rgba(0, 0, 0, 0.45);
+}
+
+.calendar-day-panel .card-header {
+    background: linear-gradient(180deg, #1b222c 0%, #131820 100%);
+    border-bottom: 1px solid #ff6a00;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #ff922b;
+    font-family: "JetBrains Mono", "Cascadia Mono", "Consolas", monospace;
+    font-size: 0.85rem;
+}
+
+.calendar-day-panel .list-group-item {
+    border-bottom-color: #222a36;
+}
+
+.calendar-day-panel .event-preview {
+    color: #8b93a1;
 }
 
 @media (max-width: 767.98px) {
     .calendar-cell {
-        min-height: 5.5rem;
+        min-height: 5.6rem;
         padding: 0.2rem;
     }
 
     .calendar-chip {
         flex-direction: column;
         gap: 0;
-        font-size: 0.7rem;
+        font-size: 0.68rem;
+        border-left-width: 2px;
     }
 
     .calendar-head-cell {
-        padding: 0.3rem 0.15rem;
-        font-size: 0.7rem;
+        padding: 0.35rem 0.1rem;
+        font-size: 0.64rem;
+        letter-spacing: 0.06em;
+    }
+
+    .calendar-month-title {
+        font-size: 1.05rem;
     }
 }
