@@ -6,11 +6,10 @@ using Xunit;
 namespace LetovoSchedule.Tests.Integration;
 
 /// <summary>
-/// Одна тестовая база PostgreSQL на весь интеграционный прогон.
+/// Один контейнер PostgreSQL на весь интеграционный прогон (Testcontainers).
 /// Если в окружении задана переменная LETOVO_TEST_POSTGRES (готовая строка подключения
 /// к пустой тестовой БД), контейнер не поднимается — тесты идут по этой строке.
-/// Иначе поднимается контейнер через Testcontainers, а при недоступности Docker
-/// (например, bridge-сети запрещены в песочнице) используется локальный PostgreSQL.
+/// Это позволяет запускать интеграционные тесты там, где Docker-сети недоступны.
 /// </summary>
 public sealed class PostgresFixture : IAsyncLifetime
 {
@@ -33,11 +32,8 @@ public sealed class PostgresFixture : IAsyncLifetime
                 .WithUsername("letovoschedule")
                 .WithPassword("letovoschedule")
                 .Build();
-            (ConnectionString, var started) = await PostgresFallback.StartAsync(container, "letovoschedule_tests");
-            if (!started)
-            {
-                container = null;
-            }
+            await container.StartAsync();
+            ConnectionString = container.GetConnectionString();
         }
 
         await using var db = new ApplicationDbContext(TestHelpers.DbOptions(ConnectionString));
